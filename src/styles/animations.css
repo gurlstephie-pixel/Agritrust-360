@@ -1,0 +1,53 @@
+/* agriconnect/src/styles/animations.css */
+
+/* ── Entrance ── */
+@keyframes fadeIn     { from { opacity:0 } to { opacity:1 } }
+@keyframes slideUp    { from { transform:translateY(20px); opacity:0 } to { transform:translateY(0); opacity:1 } }
+@keyframes slideDown  { from { transform:translateY(-10px); opacity:0 } to { transform:translateY(0); opacity:1 } }
+@keyframes slideRight { from { transform:translateX(-16px); opacity:0 } to { transform:translateX(0); opacity:1 } }
+@keyframes scaleIn    { from { transform:scale(0.92); opacity:0 } to { transform:scale(1); opacity:1 } }
+@keyframes popIn      { from { transform:scale(0.75); opacity:0 } to { transform:scale(1); opacity:1 } }
+@keyframes bidPop     { 0%{transform:scale(0.80)} 60%{transform:scale(1.06)} 100%{transform:scale(1)} }
+
+/* ── Looping ── */
+@keyframes pulse      { 0%,100%{opacity:1} 50%{opacity:0.35} }
+@keyframes spin       { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+@keyframes shimmer    { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
+@keyframes bounce     { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
+
+/* ── Utility classes ── */
+.anim-fadeIn    { animation: fadeIn    0.25s ease both; }
+.anim-slideUp   { animation: slideUp   0.28s ease both; }
+.anim-slideDown { animation: slideDown 0.25s ease both; }
+.anim-scaleIn   { animation: scaleIn   0.25s ease both; }
+.anim-popIn     { animation: popIn     0.30s cubic-bezier(0.34,1.56,0.64,1) both; }
+.anim-bidPop    { animation: bidPop    0.40s cubic-bezier(0.34,1.56,0.64,1) both; }
+.anim-pulse     { animation: pulse     2s ease-in-out infinite; }
+.anim-spin      { animation: spin      1s linear infinite; }
+.anim-bounce    { animation: bounce    1.2s ease-in-out infinite; }
+
+/* Staggered children */
+.anim-stagger > *:nth-child(1) { animation-delay: 0.00s }
+.anim-stagger > *:nth-child(2) { animation-delay: 0.06s }
+.anim-stagger > *:nth-child(3) { animation-delay: 0.12s }
+.anim-stagger > *:nth-child(4) { animation-delay: 0.18s }
+.anim-stagger > *:nth-child(5) { animation-delay: 0.24s }
+.anim-stagger > *:nth-child(6) { animation-delay: 0.30s }
+
+/* Skeleton shimmer */
+.skeleton {
+  background: linear-gradient(90deg, #e8f5ec 25%, #d1e8d8 50%, #e8f5ec 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+  border-radius: 8px;
+}
+
+/* Live pulse dot */
+.live-dot {
+  display: inline-block;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulse 1.4s ease-in-out infinite;
+  margin-right: 4px;
+}
