@@ -1,4 +1,4 @@
-// agriconnect/src/components/bidding/BidHistory.jsx
+// Agritrust 360/src/components/bidding/BidHistory.jsx
 import { formatINR } from '../../lib/utils.js'
 
 export default function BidHistory({ bids = [] }) {

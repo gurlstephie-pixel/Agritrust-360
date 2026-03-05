@@ -1,4 +1,4 @@
-// agriconnect/src/pages/trader/TraderDashboard.jsx
+// Agritrust 360/src/pages/trader/TraderDashboard.jsx
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';

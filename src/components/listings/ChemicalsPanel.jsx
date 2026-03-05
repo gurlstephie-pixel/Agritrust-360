@@ -1,4 +1,4 @@
-// agriconnect/src/components/listings/ChemicalsPanel.jsx
+// Agritrust 360/src/components/listings/ChemicalsPanel.jsx
 
 const PANEL = [
   { key:'chemicals',    label:'Chemicals',    emoji:'🧪', color:'rgba(39,174,96,0.08)',   border:'rgba(39,174,96,0.25)'   },

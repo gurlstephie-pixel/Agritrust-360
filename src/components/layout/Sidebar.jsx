@@ -1,4 +1,4 @@
-// agriconnect/src/components/layout/Sidebar.jsx
+// Agritrust 360/src/components/layout/Sidebar.jsx
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth.js'
 import {
@@ -56,7 +56,7 @@ export default function Sidebar() {
         <div style={{ display:'flex', alignItems:'center', gap:12, marginBottom:20 }}>
           <div style={{ width:40, height:40, borderRadius:12, background:'rgba(244,160,37,0.18)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:20 }}>🌿</div>
           <div>
-            <div style={{ fontFamily:"'Syne',sans-serif", fontWeight:800, color:'#fff', fontSize:17 }}>AgriConnect</div>
+            <div style={{ fontFamily:"'Syne',sans-serif", fontWeight:800, color:'#fff', fontSize:17 }}>Agritrust 360</div>
             <div style={{ fontSize:11, color:'rgba(255,255,255,0.40)' }}>Farm to Market</div>
           </div>
         </div>

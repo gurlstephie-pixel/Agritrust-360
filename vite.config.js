@@ -1,4 +1,4 @@
-// agriconnect/vite.config.js
+// Agritrust 360/vite.config.js
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 

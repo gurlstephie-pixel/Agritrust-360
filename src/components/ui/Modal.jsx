@@ -1,4 +1,4 @@
-// agriconnect/src/components/ui/Modal.jsx
+// Agritrust 360/src/components/ui/Modal.jsx
 import { useEffect } from 'react'
 import { IconX } from './Icons.jsx'
 

@@ -1,4 +1,4 @@
-// agriconnect/src/components/ui/StatCard.jsx
+// Agritrust 360/src/components/ui/StatCard.jsx
 
 export default function StatCard({ icon, label, value, sub, color = 'var(--primary)', style = {} }) {
   return (

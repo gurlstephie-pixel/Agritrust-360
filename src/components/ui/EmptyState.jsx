@@ -1,4 +1,4 @@
-// agriconnect/src/components/ui/EmptyState.jsx
+// Agritrust 360/src/components/ui/EmptyState.jsx
 
 export default function EmptyState({ icon = '📭', title = 'Nothing here yet', description, action }) {
   return (

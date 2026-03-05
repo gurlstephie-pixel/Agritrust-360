@@ -1,4 +1,4 @@
-// agriconnect/src/components/layout/PageWrapper.jsx
+// Agritrust 360/src/components/layout/PageWrapper.jsx
 import { Outlet } from 'react-router-dom'
 import Sidebar from './sidebar.jsx'
 import Topbar from './topbar.jsx'

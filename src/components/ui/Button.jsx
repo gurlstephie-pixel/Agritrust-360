@@ -1,4 +1,4 @@
-// agriconnect/src/components/ui/Button.jsx
+// Agritrust 360/src/components/ui/Button.jsx
 
 /**
  * variant: 'primary' | 'secondary' | 'accent' | 'outline' | 'ghost' | 'danger'

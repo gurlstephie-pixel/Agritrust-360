@@ -1,4 +1,4 @@
-// agriconnect/src/pages/trader/TraderPayments.jsx
+// Agritrust 360/src/pages/trader/TraderPayments.jsx
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../hooks/useAuth.js'
 import { supabase } from '../../lib/supabase.js'

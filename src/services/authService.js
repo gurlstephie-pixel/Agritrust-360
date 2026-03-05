@@ -1,4 +1,4 @@
-// agriconnect/src/services/authService.js
+// Agritrust 360/src/services/authService.js
 import { supabase } from '../lib/supabase.js'
 
 export async function loginWithEmail(email, password) {

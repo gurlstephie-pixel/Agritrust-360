@@ -1,4 +1,4 @@
-// agriconnect/src/components/listings/ListingCard.jsx
+// Agritrust 360/src/components/listings/ListingCard.jsx
 import { IconMapPin } from '../ui/Icons.jsx'
 import { formatINR, listingStatusBadge } from '../../lib/utils.js'
 

@@ -1,4 +1,4 @@
-// agriconnect/src/hooks/useListings.js
+// Agritrust 360/src/hooks/useListings.js
 import { useContext } from 'react'
 import { AuthContext } from '../context/AuthContext.jsx'
 

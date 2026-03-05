@@ -1,4 +1,4 @@
-// agriconnect/src/components/bidding/BidModal.jsx
+// Agritrust 360/src/components/bidding/BidModal.jsx
 import { useState } from 'react'
 import Modal from '../ui/Modal.jsx'
 import { formatINR } from '../../lib/utils.js'

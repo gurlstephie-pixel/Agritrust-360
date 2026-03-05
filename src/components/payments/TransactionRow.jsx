@@ -1,4 +1,4 @@
-// agriconnect/src/components/payments/TransactionRow.jsx
+// Agritrust 360/src/components/payments/TransactionRow.jsx
 import { formatINR, txnStatusLabel, txnStatusBadge } from '../../lib/utils.js'
 import ProgressBar from '../ui/ProgressBar.jsx'
 

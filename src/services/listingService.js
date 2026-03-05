@@ -1,4 +1,4 @@
-// agriconnect/src/services/listingService.js
+// Agritrust 360/src/services/listingService.js
 import { supabase } from '../lib/supabase.js'
 
 export async function fetchListings(filters = {}) {

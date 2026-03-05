@@ -1,4 +1,4 @@
-// agriconnect/src/components/payments/PaymentBreakdown.jsx
+// Agritrust 360/src/components/payments/PaymentBreakdown.jsx
 import { formatINR, computePayouts } from '../../lib/utils.js'
 
 export default function PaymentBreakdown({ total }) {

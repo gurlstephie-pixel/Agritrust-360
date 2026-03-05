@@ -1,4 +1,4 @@
-// agriconnect/src/components/mediator/TaskCard.jsx
+// Agritrust 360/src/components/mediator/TaskCard.jsx
 import Timeline from './Timeline.jsx'
 import { formatINR, computePayouts, txnStatusLabel, txnStatusBadge } from '../../lib/utils.js'
 import { IconCheck, IconPhone } from '../ui/Icons.jsx'

@@ -1,4 +1,4 @@
-// agriconnect/src/context/NotificationContext.jsx
+// Agritrust 360/src/context/NotificationContext.jsx
 import { createContext, useState, useCallback } from 'react'
 import { uid } from '../lib/utils.js'
 

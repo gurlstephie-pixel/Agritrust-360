@@ -1,4 +1,4 @@
-// agriconnect/src/components/ui/Input.jsx
+// Agritrust 360/src/components/ui/Input.jsx
 
 /** Labeled form field: input, select, or textarea */
 export default function Input({

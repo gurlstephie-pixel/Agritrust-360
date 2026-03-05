@@ -1,4 +1,4 @@
-// agriconnect/src/hooks/useCropAnalysis.js
+// Agritrust 360/src/hooks/useCropAnalysis.js
 import { supabase } from '../lib/supabase.js'
 
 /**

@@ -1,4 +1,4 @@
-// agriconnect/src/components/ui/Icons.jsx
+// Agritrust 360/src/components/ui/Icons.jsx
 
 const icon = (path, extra = '') =>
   ({ size = 20, color = 'currentColor', className = '' } = {}) => (

@@ -1,4 +1,4 @@
-// agriconnect/src/services/bidService.js
+// Agritrust 360/src/services/bidService.js
 import { supabase } from '../lib/supabase.js'
 
 export async function fetchBidsForListing(listingId) {

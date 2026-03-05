@@ -1,4 +1,4 @@
-// agriconnect/src/pages/Register.jsx
+// Agritrust 360/src/pages/Register.jsx
 import { useState } from 'react'
 import { useNavigate, Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
@@ -237,12 +237,12 @@ export default function Register() {
           <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:40 }}>
             <div style={{ width:40, height:40, borderRadius:10, background:'rgba(255,255,255,0.12)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:18 }}>🌿</div>
             <div>
-              <div style={{ fontFamily:"'Syne',sans-serif", fontWeight:800, fontSize:17, color:'#fff' }}>AgriConnect</div>
+              <div style={{ fontFamily:"'Syne',sans-serif", fontWeight:800, fontSize:17, color:'#fff' }}>Agritrust 360</div>
               <div style={{ fontSize:11, color:'rgba(255,255,255,0.45)' }}>Farm to Market Platform</div>
             </div>
           </div>
           <h1 style={{ fontFamily:"'Syne',sans-serif", fontSize:26, fontWeight:800, color:'#fff', lineHeight:1.3, marginBottom:12 }}>
-            Join the<br /><span style={{ color:'#f4a025' }}>AgriConnect</span><br />Community
+            Join the<br /><span style={{ color:'#f4a025' }}>Agritrust 360</span><br />Community
           </h1>
           <p style={{ color:'rgba(255,255,255,0.55)', fontSize:13, lineHeight:1.7, marginBottom:32 }}>
             Connect directly with farmers, traders, and mediators in a transparent escrow-backed marketplace.

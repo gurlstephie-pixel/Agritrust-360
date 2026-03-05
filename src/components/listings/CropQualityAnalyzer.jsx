@@ -1,4 +1,4 @@
-// agriconnect/src/components/listings/CropQualityAnalyzer.jsx
+// Agritrust 360/src/components/listings/CropQualityAnalyzer.jsx
 import { useState } from 'react'
 import { analyzeCropQuality } from '../../hooks/useCropAnalysis.js'
 

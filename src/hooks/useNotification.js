@@ -1,4 +1,4 @@
-// agriconnect/src/hooks/useNotification.js
+// Agritrust 360/src/hooks/useNotification.js
 import { useContext } from 'react'
 import { NotificationContext } from '../context/NotificationContext.jsx'
 

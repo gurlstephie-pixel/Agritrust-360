@@ -1,6 +1,6 @@
-// agriconnect/src/lib/constants.js
+// Agritrust 360/src/lib/constants.js
 
-// agriconnect/src/lib/constants.js
+// Agritrust 360/src/lib/constants.js
 // ... keep everything the same, just ADD this at the bottom:
 
 // Maps Supabase role → mock data ID so dashboards show demo data

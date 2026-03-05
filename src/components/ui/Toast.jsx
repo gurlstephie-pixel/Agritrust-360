@@ -1,4 +1,4 @@
-// agriconnect/src/components/ui/Toast.jsx
+// Agritrust 360/src/components/ui/Toast.jsx
 import { useNotification } from '../../hooks/useNotification.js'
 import { IconCheck, IconX, IconInfo } from './Icons.jsx'
 

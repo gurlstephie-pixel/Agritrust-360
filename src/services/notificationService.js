@@ -1,4 +1,4 @@
-// agriconnect/src/services/notificationService.js
+// Agritrust 360/src/services/notificationService.js
 import { supabase } from '../lib/supabase.js'
 
 export async function sendNotification({ userId, title, body, type = 'info' }) {

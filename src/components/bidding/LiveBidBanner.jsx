@@ -1,4 +1,4 @@
-// agriconnect/src/components/bidding/LiveBidBanner.jsx
+// Agritrust 360/src/components/bidding/LiveBidBanner.jsx
 
 export default function LiveBidBanner({ bidCount = 0 }) {
   return (

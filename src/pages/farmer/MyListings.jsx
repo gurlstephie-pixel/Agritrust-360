@@ -1,65 +1,141 @@
-// agriconnect/src/pages/farmer/MyListings.jsx
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+// src/pages/farmer/MyListings.jsx
+
+import { useEffect, useState } from 'react'
 import { useAuth } from '../../hooks/useAuth.js'
-import { useListings } from '../../hooks/useListings.js'
-import { useNotification } from '../../hooks/useNotification.js'
-import ListingCard from '../../components/listings/ListingCard.jsx'
-import ListingDetailModal from '../../components/listings/ListingDetailModal.jsx'
-import EmptyState from '../../components/ui/EmptyState.jsx'
-import Button from '../../components/ui/Button.jsx'
-import { IconTrash, IconEdit } from '../../components/ui/Icons.jsx'
+import { supabase } from '../../lib/supabase.js'
+import { useNotification } from '../../hooks/useNotification'
+import { formatINR, formatDate } from '../../lib/utils.js'
 
 export default function MyListings() {
   const { user } = useAuth()
-  const { listings, removeListing } = useListings()
   const { notify } = useNotification()
-  const navigate = useNavigate()
 
-  const [detail, setDetail] = useState(null)
+  const [listings, setListings] = useState([])
+  const [loading, setLoading] = useState(true)
 
-  const mine = listings.filter(l => l.farmerId === user.id)
+  useEffect(() => {
+    if (user) fetchListings()
+  }, [user])
 
-  const handleDelete = (id) => {
-    if (!window.confirm('Remove this listing?')) return
-    removeListing(id)
-    notify('Listing removed.', 'success')
+  const fetchListings = async () => {
+    try {
+      const uid = user.supabaseId || user.id
+
+      const { data, error } = await supabase
+        .from('listings')
+        .select('*')
+        .eq('farmer_id', uid)
+        .order('created_at', { ascending: false })
+
+      if (error) throw error
+      setListings(data || [])
+    } catch (err) {
+      notify(err.message, 'error')
+    } finally {
+      setLoading(false)
+    }
   }
 
+  if (loading) return <p style={{ padding: 20 }}>Loading...</p>
+
+  if (!listings.length)
+    return <p style={{ padding: 20 }}>No listings yet.</p>
+
   return (
-    <div className="anim-fadeIn">
-      <div className="section-header">
-        <div>
-          <div className="section-title">My Listings</div>
-          <div className="section-sub">{mine.length} products listed</div>
-        </div>
-        <Button variant="primary" onClick={() => navigate('/farmer/listings/add')}>+ Add Listing</Button>
-      </div>
+    <div style={{ padding: 30 }}>
+      <h2 style={{ marginBottom: 20 }}>My Listings</h2>
 
-      {mine.length === 0 ? (
-        <EmptyState icon="🌱" title="No listings yet"
-          description="Start by adding your first crop to attract traders."
-          action={<Button variant="primary" onClick={() => navigate('/farmer/listings/add')}>Add First Listing</Button>} />
-      ) : (
-        <div className="grid-3">
-          {mine.map(l => (
-            <div key={l.id} style={{ position:'relative' }}>
-              <ListingCard listing={l} onView={() => setDetail(l)} />
-              {/* Edit / Delete overlay */}
-              <div style={{ display:'flex', gap:6, padding:'0 16px 16px' }}>
-                <button className="btn btn-ghost btn-sm" style={{ flex:1 }} onClick={() => navigate(`/farmer/listings/edit/${l.id}`)}>
-                  <IconEdit size={14} /> Edit
-                </button>
-                <button className="btn btn-danger btn-sm" onClick={() => handleDelete(l.id)}>
-                  <IconTrash size={14} />
-                </button>
-              </div>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gap: '25px'
+        }}
+      >
+        {listings.map(listing => (
+          <div
+            key={listing.id}
+            style={{
+              background: '#fff',
+              borderRadius: '12px',
+              overflow: 'hidden',
+              boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
+              display: 'flex',
+              flexDirection: 'column'
+            }}
+          >
+            {/* IMAGE */}
+            <div style={{ height: 220, background: '#f4f4f4' }}>
+              {listing.image_url ? (
+                <img
+                  src={listing.image_url}
+                  alt={listing.crop_name}
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover'
+                  }}
+                  onError={(e) => {
+                    e.target.src = '/fallback.jpg'
+                  }}
+                />
+              ) : (
+                <div
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#999'
+                  }}
+                >
+                  No Image
+                </div>
+              )}
             </div>
-          ))}
-        </div>
-      )}
 
-      <ListingDetailModal open={!!detail} onClose={() => setDetail(null)} listing={detail} />
+            {/* CONTENT */}
+            <div style={{ padding: 20 }}>
+              <h3 style={{ marginBottom: 10 }}>
+                {listing.crop_name}
+              </h3>
+
+              <p><strong>Quantity:</strong> {listing.quantity_kg} kg</p>
+              <p><strong>Price:</strong> {formatINR(listing.price_per_kg)} / kg</p>
+              <p><strong>Location:</strong> {listing.location}</p>
+              <p><strong>Quality:</strong> {listing.quality}</p>
+
+              {listing.description && (
+                <p style={{ marginTop: 8, color: '#555' }}>
+                  {listing.description}
+                </p>
+              )}
+
+              <p style={{ fontSize: 12, color: '#777', marginTop: 10 }}>
+                Posted on {formatDate(listing.created_at)}
+              </p>
+
+              <p><strong>Status:</strong> {listing.status}</p>
+              <p><strong>Bids:</strong> {listing.bid_count || 0}</p>
+
+              <button
+                style={{
+                  marginTop: 15,
+                  padding: '8px 12px',
+                  background: '#e53935',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '6px',
+                  cursor: 'pointer'
+                }}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

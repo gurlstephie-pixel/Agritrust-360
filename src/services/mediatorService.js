@@ -1,4 +1,4 @@
-// agriconnect/src/services/mediatorService.js
+// Agritrust 360/src/services/mediatorService.js
 import { supabase } from '../lib/supabase.js'
 
 /** Fetch available mediators (for auto-assign) */

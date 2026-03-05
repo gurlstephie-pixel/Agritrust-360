@@ -1,4 +1,4 @@
-// agriconnect/src/lib/utils.js
+// Agritrust 360/src/lib/utils.js
 
 /** Format a number as Indian Rupees: ₹1,24,500 */
 export function formatINR(amount) {

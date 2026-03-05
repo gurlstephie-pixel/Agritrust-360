@@ -1,4 +1,4 @@
-// agriconnect/src/components/ui/Badge.jsx
+// Agritrust 360/src/components/ui/Badge.jsx
 
 /**
  * variant: 'green' | 'amber' | 'red' | 'blue' | 'purple'

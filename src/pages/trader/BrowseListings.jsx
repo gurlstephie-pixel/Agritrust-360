@@ -1,4 +1,4 @@
-// agriconnect/src/pages/trader/BrowseListings.jsx
+// Agritrust 360/src/pages/trader/BrowseListings.jsx
 import { useState } from 'react';
 import { useAuth } from '../../hooks/useAuth.js';
 import { useNotification } from '../../hooks/useNotification.js';

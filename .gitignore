@@ -1,4 +1,4 @@
-# agriconnect/.gitignore
+# Agritrust 360/.gitignore
 node_modules
 dist
 .env.local

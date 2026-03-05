@@ -1,4 +1,4 @@
-// agriconnect/src/services/transactionService.js
+// Agritrust 360/src/services/transactionService.js
 import { supabase } from '../lib/supabase.js'
 import { computePayouts } from '../lib/utils.js'
 

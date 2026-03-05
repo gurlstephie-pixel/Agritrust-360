@@ -1,4 +1,4 @@
-// agriconnect/src/components/payments/EscrowCard.jsx
+// Agritrust 360/src/components/payments/EscrowCard.jsx
 import { IconShield } from '../ui/Icons.jsx'
 import ProgressBar from '../ui/ProgressBar.jsx'
 import { formatINR, txnStatusLabel, txnStatusBadge } from '../../lib/utils.js'

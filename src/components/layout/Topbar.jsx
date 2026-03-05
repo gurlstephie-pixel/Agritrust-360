@@ -1,4 +1,4 @@
-// agriconnect/src/components/layout/Topbar.jsx
+// Agritrust 360/src/components/layout/Topbar.jsx
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth.js'
 import { IconBell } from '../ui/Icons.jsx'
@@ -30,7 +30,7 @@ export default function Topbar() {
   const { user } = useAuth()
   const { pathname } = useLocation()
 
-  const title = PAGE_TITLES[pathname] || 'AgriConnect'
+  const title = PAGE_TITLES[pathname] || 'Agritrust 360'
   const role  = user?.role || 'farmer'   // set by AuthContext from DB
   const meta  = ROLE_META[role]          // correct per role
 

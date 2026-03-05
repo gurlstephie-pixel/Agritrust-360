@@ -1,4 +1,4 @@
-// agriconnect/src/components/listings/ListingDetailModal.jsx
+// Agritrust 360/src/components/listings/ListingDetailModal.jsx
 import Modal from '../ui/Modal.jsx'
 import ChemicalsPanel from './ChemicalsPanel.jsx'
 import { IconMapPin } from '../ui/Icons.jsx'

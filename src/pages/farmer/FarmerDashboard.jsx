@@ -1,4 +1,4 @@
-// agriconnect/src/pages/farmer/FarmerDashboard.jsx
+// Agritrust 360/src/pages/farmer/FarmerDashboard.jsx
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth.js'

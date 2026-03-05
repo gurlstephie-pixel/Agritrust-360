@@ -1,4 +1,4 @@
-// agriconnect/src/components/listings/ListingFilters.jsx
+// Agritrust 360/src/components/listings/ListingFilters.jsx
 import { IconSearch } from '../ui/Icons.jsx'
 
 const STATUS_FILTERS = [

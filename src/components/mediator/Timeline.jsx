@@ -1,4 +1,4 @@
-// agriconnect/src/components/mediator/Timeline.jsx
+// Agritrust 360/src/components/mediator/Timeline.jsx
 
 export default function Timeline({ steps = [] }) {
   return (

@@ -1,4 +1,4 @@
-// agriconnect/src/components/bidding/BidTimer.jsx
+// Agritrust 360/src/components/bidding/BidTimer.jsx
 import { useState, useEffect } from 'react'
 import { IconClock } from '../ui/Icons.jsx'
 

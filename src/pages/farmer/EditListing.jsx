@@ -1,4 +1,4 @@
-// agriconnect/src/pages/farmer/EditListing.jsx
+// Agritrust 360/src/pages/farmer/EditListing.jsx
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useListings } from '../../hooks/useListings.js'
