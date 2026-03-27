@@ -3,9 +3,16 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth.js'
 
 const ROLE_HOME = {
-  farmer: '/farmer',
-  trader: '/trader',
-  mediator: '/mediator',
+  farmer: '/farmer/dashboard',
+  trader: '/trader/dashboard',
+  logistics: '/logistics/dashboard'
+}
+
+function normalizeRole(role) {
+  if (!role) return 'farmer'
+  const normalized = String(role).trim().toLowerCase()
+  if (normalized === 'mediator') return 'logistics'
+  return normalized
 }
 
 const DEMO_USERS = [
@@ -24,10 +31,10 @@ const DEMO_USERS = [
     password: 'demo123',
   },
   {
-    role: 'mediator',
+    role: 'logistics',
     name: 'Priya Sharma',
     icon: '🚚',
-    email: 'mediator@demo.com',
+    email: 'logistics@demo.com',
     password: 'demo123',
   },
 ]
@@ -44,7 +51,8 @@ export default function LoginPage() {
   /* ✅ Redirect AFTER user state updates */
   useEffect(() => {
     if (!user?.role) return
-    navigate(ROLE_HOME[user.role] || '/farmer')
+    const userRole = normalizeRole(user.role)
+    navigate(ROLE_HOME[userRole] || '/farmer', { replace: true })
   }, [user, navigate])
 
   /* ✅ Normal Login */

@@ -5,22 +5,26 @@ import EmptyState from '../../components/ui/EmptyState.jsx'
 import { formatINR, formatDate } from '../../lib/utils.js'
 
 export default function MyBids() {
-  const { user, isDemoUser, userBids, listings } = useAuth()
+  const { user, isDemoUser, userBids, userTransactions, listings } = useAuth()
 
   const [bids, setBids] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    let cancelled = false
+
     const fetchBids = async () => {
       try {
         if (isDemoUser) {
-          setBids(userBids || [])
-          setLoading(false)
+          if (!cancelled) {
+            setBids(userBids || [])
+            setLoading(false)
+          }
           return
         }
 
         if (!user?.supabaseId && !user?.id) {
-          setLoading(false)
+          if (!cancelled) setLoading(false)
           return
         }
 
@@ -28,26 +32,41 @@ export default function MyBids() {
 
         const { data, error } = await supabase
           .from('bids')
-          .select('*')
+          .select('*, listings (id, crop, quantity_kg, price_per_kg, farmer_name, farmer_id, location)')
           .eq('trader_id', traderId)
           .order('created_at', { ascending: false })
 
         if (error) {
           console.error('Error fetching bids:', error.message)
-          setBids([])
+          if (!cancelled) setBids([])
         } else {
-          setBids(data || [])
+          if (!cancelled) setBids(data || [])
         }
       } catch (err) {
         console.error('Unexpected error:', err)
-        setBids([])
+        if (!cancelled) setBids([])
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
 
     fetchBids()
+    const timer = setInterval(fetchBids, 8000)
+    window.addEventListener('focus', fetchBids)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+      window.removeEventListener('focus', fetchBids)
+    }
   }, [user?.id, user?.supabaseId, isDemoUser, userBids])
+
+  // Derive "completed" state from transactions instead of expecting bids.status to change.
+  // A bid stays accepted/rejected in DB; completion is a transaction state (released/settled).
+  const txnByListing = (userTransactions || []).reduce((acc, t) => {
+    const listingId = t.listing_id
+    if (listingId) acc[listingId] = t
+    return acc
+  }, {})
 
   const BADGE = {
     winning: 'rgba(41,128,185,0.12)',
@@ -55,6 +74,7 @@ export default function MyBids() {
     pending: 'rgba(244,160,37,0.12)',
     accepted: 'rgba(22,163,74,0.12)',
     rejected: 'rgba(220,38,38,0.10)',
+    completed: 'rgba(22,163,74,0.12)',
   }
 
   const BADGE_CLR = {
@@ -63,6 +83,7 @@ export default function MyBids() {
     pending: '#f4a025',
     accepted: '#16a34a',
     rejected: '#dc2626',
+    completed: '#16a34a',
   }
 
   if (loading) {
@@ -117,6 +138,12 @@ export default function MyBids() {
                 const listing = listings?.find(
                   (l) => l.id === b.listing_id || l.id === b.listingId
                 )
+
+                const txn = txnByListing[b.listing_id]
+                const escrowStatus = String(txn?.escrow_status || '').toLowerCase()
+                const txnStatus = String(txn?.status || '').toLowerCase()
+                const isCompleted = ['released', 'settled', 'completed'].includes(escrowStatus) || ['settled', 'completed'].includes(txnStatus)
+                const displayStatus = isCompleted ? 'completed' : (String(b.status || 'pending').toLowerCase())
 
                 const qty = parseInt(listing?.quantity || 0)
                 const unit = listing?.unit || 'kg'
@@ -224,15 +251,15 @@ export default function MyBids() {
                           padding: '5px 12px',
                           borderRadius: 99,
                           background:
-                            BADGE[b.status] || BADGE.pending,
+                            BADGE[displayStatus] || BADGE.pending,
                           color:
-                            BADGE_CLR[b.status] || '#f4a025',
+                            BADGE_CLR[displayStatus] || '#f4a025',
                           fontSize: 12,
                           fontWeight: 700,
                           textTransform: 'capitalize',
                         }}
                       >
-                        {b.status || 'pending'}
+                        {displayStatus}
                       </span>
                     </td>
 

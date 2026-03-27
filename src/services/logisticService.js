@@ -1,13 +1,13 @@
-// Agritrust 360/src/services/mediatorService.js
+// Agritrust 360/src/services/logisticsService.js
 import { supabase } from '../lib/supabase.js'
 
-/** Fetch available mediators (for auto-assign) */
-export async function fetchAvailableMediators() {
+/** Fetch available logisticss (for auto-assign) */
+export async function fetchAvailablelogisticss() {
   if (!supabase) return { data: [] }
   return supabase
     .from('profiles')
     .select('*')
-    .eq('role', 'mediator')
+    .eq('role', 'logistics')
     .order('rating', { ascending: false })
 }
 

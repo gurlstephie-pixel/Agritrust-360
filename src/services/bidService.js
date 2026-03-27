@@ -5,42 +5,40 @@ export async function fetchBidsForListing(listingId) {
   if (!supabase) return { data: [] }
   return supabase
     .from('bids')
-    .select(`*, profiles(name)`)
+    // Avoid embedded joins here unless you have explicit FK relationships in Supabase.
+    .select(`*`)
     .eq('listing_id', listingId)
-    .order('amount', { ascending: false })
+    .order('bid_amount', { ascending: false })
 }
 
 export async function fetchBidsByTrader(traderId) {
   if (!supabase) return { data: [] }
   return supabase
     .from('bids')
-    .select(`*, listings(crop, quantity, unit, status)`)
+    // listings table uses quantity_kg/price_per_kg in this project
+    .select(`*, listings(id, crop, quantity_kg, price_per_kg, status)`)
     .eq('trader_id', traderId)
     .order('created_at', { ascending: false })
 }
 
 export async function placeBid({ listingId, traderId, amount }) {
   if (!supabase) return { error: 'Supabase not configured.' }
-  // Mark old bids as outbid
-  await supabase
-    .from('bids')
-    .update({ status: 'outbid' })
-    .eq('listing_id', listingId)
-    .eq('status', 'leading')
-
-  // Insert new bid
+  // Insert a new bid.
+  // NOTE: We intentionally do NOT update `listings.bid_count/current_bid` here because
+  // many setups have RLS that blocks traders from updating listings. Prefer a DB trigger
+  // on `bids` to keep listing counters in sync.
   const { data, error } = await supabase
     .from('bids')
-    .insert({ listing_id: listingId, trader_id: traderId, amount, status: 'leading' })
-    .select().single()
+    .insert({
+      listing_id: listingId,
+      trader_id: traderId,
+      bid_amount: amount,
+      status: 'pending',
+      created_at: new Date().toISOString(),
+    })
+    .select()
+    .single()
 
-  // Update listing current bid
-  if (!error) {
-    await supabase
-      .from('listings')
-      .update({ status: 'bidding' })
-      .eq('id', listingId)
-  }
   return { data, error }
 }
 

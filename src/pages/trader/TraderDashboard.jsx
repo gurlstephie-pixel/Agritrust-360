@@ -1,68 +1,92 @@
-// Agritrust 360/src/pages/trader/TraderDashboard.jsx
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../../hooks/useAuth.js';
-import { formatINR } from '../../lib/utils.js';
-import StatCard from '../../components/ui/StatCard.jsx';
-import EmptyState from '../../components/ui/EmptyState.jsx';
-import Button from '../../components/ui/Button.jsx';
+import { useNavigate } from "react-router-dom"
+import { useAuth } from "../../hooks/useAuth.js"
+import { formatINR } from "../../lib/utils.js"
+import StatCard from "../../components/ui/StatCard.jsx"
+import EmptyState from "../../components/ui/EmptyState.jsx"
+import Button from "../../components/ui/Button.jsx"
 
 export default function TraderDashboard() {
-  const { user, isDemoUser, listings, userBids, userTransactions, isLoading: authLoading } = useAuth();
-  const navigate = useNavigate();
+  const { user, listings, userBids, userTransactions, isLoading: authLoading } = useAuth()
+  const navigate = useNavigate()
 
-  // No need for local dbBids/dbTxns anymore — useAuth already handles real vs demo
-  const myBids = userBids || [];
-  const myTxns = userTransactions || [];
+  const myBids = userBids || []
+  const myTxns = userTransactions || []
 
-  // Stats
-  const activeBids  = myBids.filter(b => ['active', 'leading', 'outbid'].includes(b.status));
-  const leadingBids = myBids.filter(b => b.status === 'leading');
-  const ordersWon   = myTxns.length;
+  // Don't rely on bids.status to say "leading/outbid" because DB statuses are usually
+  // pending/accepted/rejected. Instead derive it from listing.current_bid (best known price).
+  const numEq = (a, b, eps = 0.01) => Math.abs(Number(a || 0) - Number(b || 0)) <= eps
+  const bestPriceForBid = (b) => {
+    const l = b?.listings
+    const cur = Number(l?.current_bid || 0)
+    const base = Number(l?.price_per_kg || 0)
+    return cur > 0 ? cur : base
+  }
+  const derivedBidStatus = (b) => {
+    const raw = String(b?.status || 'pending').toLowerCase()
+    if (raw === 'accepted' || raw === 'rejected' || raw === 'withdrawn') return raw
+    const myAmt = Number(b?.amount || b?.bid_amount || 0)
+    const best = bestPriceForBid(b)
+    if (!best || best <= 0 || !myAmt) return 'pending'
+    return numEq(myAmt, best) || myAmt > best ? 'leading' : 'outbid'
+  }
 
-  // Live auctions — from shared marketplace listings (real for everyone)
-  const liveListings = listings.filter(l => l.status === 'bidding').slice(0, 3);
+  const activeBids = myBids.filter(b => ["pending", "leading", "outbid", "accepted"].includes(derivedBidStatus(b)))
+  const leadingBids = myBids.filter(b => derivedBidStatus(b) === "leading")
+  const ordersWon = myTxns.length
+  const liveListings = (listings || [])
+    .filter(l => {
+      const st = String(l.status || "").toLowerCase()
+      const bids = Number(l.bid_count || 0)
+      const cur = Number(l.current_bid || 0)
+      return st === "bidding" || bids > 0 || cur > 0
+    })
+    .slice(0, 3)
 
   if (authLoading) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 300, color: 'var(--muted)' }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 300, color: "var(--muted)" }}>
         Loading your dashboard...
       </div>
-    );
+    )
+  }
+
+  const bidBadge = (bid) => {
+    const status = derivedBidStatus(bid)
+    if (status === "leading" || status === "accepted") return { cls: "badge-green", label: status === "leading" ? "Leading" : "Accepted" }
+    if (status === "outbid" || status === "rejected") return { cls: "badge-red", label: status === "outbid" ? "Outbid" : "Rejected" }
+    return { cls: "badge-amber", label: "Pending" }
   }
 
   return (
     <div className="anim-fadeIn">
       <div style={{ marginBottom: 28 }}>
-        <h2 style={{ fontFamily: "'Syne',sans-serif", fontSize: 24, fontWeight: 800, color: 'var(--dark)' }}>
-          Hello, {user?.name?.split(' ')[0] || 'Trader'}! 📊
+        <h2 style={{ fontFamily: "'Syne',sans-serif", fontSize: 24, fontWeight: 800, color: "var(--dark)" }}>
+          Hello, {user?.name?.split(" ")[0] || "Trader"}!
         </h2>
-        <p style={{ color: 'var(--muted)', fontSize: 14, marginTop: 4 }}>
+        <p style={{ color: "var(--muted)", fontSize: 14, marginTop: 4 }}>
           {leadingBids.length > 0
-            ? `You have ${leadingBids.length} leading bid${leadingBids.length !== 1 ? 's' : ''}. Keep it up!`
-            : `You have 0 leading bids. Don't miss the live auctions!`}
+            ? `You have ${leadingBids.length} leading bid${leadingBids.length !== 1 ? "s" : ""}.`
+            : "You currently have no leading bids."}
         </p>
       </div>
 
-      {/* Stats */}
       <div className="grid-4" style={{ marginBottom: 28 }}>
-        <StatCard icon="🔨" label="Active Bids"   value={activeBids.length}  color="var(--primary)"   />
-        <StatCard icon="🥇" label="Leading Bids"  value={leadingBids.length} color="var(--secondary)" />
-        <StatCard icon="🔴" label="Live Auctions" value={liveListings.length} color="var(--accent)"    />
-        <StatCard icon="📦" label="Orders Won"    value={ordersWon}           color="var(--info)"      />
+        <StatCard icon="Bids" label="Active Bids" value={activeBids.length} color="var(--primary)" />
+        <StatCard icon="Lead" label="Leading Bids" value={leadingBids.length} color="var(--secondary)" />
+        <StatCard icon="Live" label="Live Auctions" value={liveListings.length} color="var(--accent)" />
+        <StatCard icon="Orders" label="Orders Won" value={ordersWon} color="var(--info)" />
       </div>
 
       <div className="grid-2">
-        {/* Live auctions panel */}
         <div className="card card-p">
           <div className="section-header">
-            <div className="section-title" style={{ fontSize: 16 }}>🔴 Live Auctions</div>
-            <Button variant="ghost" size="sm" onClick={() => navigate('/trader/browse')}>Browse All</Button>
+            <div className="section-title" style={{ fontSize: 16 }}>Live Auctions</div>
+            <Button variant="ghost" size="sm" onClick={() => navigate("/trader/browse")}>Browse All</Button>
           </div>
 
           {liveListings.length === 0 ? (
             <EmptyState
-              icon="🔴"
+              icon="Live"
               title="No live auctions right now"
               description="Check back soon or browse all available listings."
             />
@@ -71,106 +95,82 @@ export default function TraderDashboard() {
               <div
                 key={l.id}
                 style={{
-                  display: 'flex',
-                  alignItems: 'center',
+                  display: "flex",
+                  alignItems: "center",
                   gap: 12,
-                  padding: '12px 0',
-                  borderBottom: '1px solid var(--border)',
-                  cursor: 'pointer',
+                  padding: "12px 0",
+                  borderBottom: "1px solid var(--border)",
+                  cursor: "pointer",
                 }}
-                onClick={() => navigate('/trader/browse')}
+                onClick={() => navigate("/trader/browse")}
               >
                 <img
-                  src={l.image || 'https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=80'}
-                  alt={l.crop_name || l.crop}
-                  style={{ width: 46, height: 46, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }}
-                  onError={e => (e.target.src = 'https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=80')}
+                  src={l.image_url || "https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=80"}
+                  alt={l.crop || "Crop"}
+                  style={{ width: 46, height: 46, borderRadius: 10, objectFit: "cover", flexShrink: 0 }}
                 />
                 <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 600, fontSize: 14 }}>{l.crop_name || l.crop}</div>
-                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                    {l.farmer_name || l.farmerName} · {l.quantity_kg || l.quantity} kg
+                  <div style={{ fontWeight: 600, fontSize: 14 }}>{l.crop || "Crop"}</div>
+                  <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
+                    {l.farmer_name || "Farmer"} - {l.quantity_kg || 0} kg
                   </div>
-                  <span style={{ fontSize: 11, color: '#e05a2b', fontWeight: 600 }}>
-                    🔴 {l.bid_count || l.bidCount || 0} bidders
+                  <span style={{ fontSize: 11, color: "#e05a2b", fontWeight: 600 }}>
+                    {l.bid_count || 0} bidders
                   </span>
                 </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontFamily: "'Syne',sans-serif", fontWeight: 800, color: 'var(--primary)', fontSize: 16 }}>
-                    {formatINR(l.current_bid || l.currentBid || l.price_per_kg || l.pricePerUnit)}/kg
+                <div style={{ textAlign: "right" }}>
+                  <div style={{ fontFamily: "'Syne',sans-serif", fontWeight: 800, color: "var(--primary)", fontSize: 16 }}>
+                    {formatINR(l.current_bid || l.price_per_kg || 0)}/kg
                   </div>
-                  <div style={{ fontSize: 11, color: 'var(--muted)' }}>current bid</div>
+                  <div style={{ fontSize: 11, color: "var(--muted)" }}>current bid</div>
                 </div>
               </div>
             ))
           )}
-
-          <div style={{ marginTop: 16 }}>
-            <Button variant="primary" size="sm" onClick={() => navigate('/trader/browse')}>
-              Browse & Place Bids →
-            </Button>
-          </div>
         </div>
 
-        {/* My recent bids panel */}
         <div className="card card-p">
           <div className="section-header">
             <div className="section-title" style={{ fontSize: 16 }}>My Recent Bids</div>
-            <Button variant="ghost" size="sm" onClick={() => navigate('/trader/bids')}>View All</Button>
+            <Button variant="ghost" size="sm" onClick={() => navigate("/trader/bids")}>View All</Button>
           </div>
 
           {myBids.length === 0 ? (
             <EmptyState
-              icon="🔨"
+              icon="Bids"
               title="No bids placed yet"
-              description="Browse live auctions and place your first bid to start trading."
+              description="Browse live auctions and place your first bid."
             />
           ) : (
             myBids.slice(0, 5).map(b => {
-              const cropName = b.listings?.crop || b.crop || b.listing_crop || '—';
-              const isLeading = b.status === 'leading';
-              const isOutbid = b.status === 'outbid';
+              const badge = bidBadge(b)
+              const cropName = b.listings?.crop || b.crop || b.listing_crop || "—"
               return (
                 <div
                   key={b.id}
                   style={{
-                    display: 'flex',
-                    alignItems: 'center',
+                    display: "flex",
+                    alignItems: "center",
                     gap: 12,
-                    padding: '12px 0',
-                    borderBottom: '1px solid var(--border)',
+                    padding: "12px 0",
+                    borderBottom: "1px solid var(--border)",
                   }}
                 >
-                  <div
-                    style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: 10,
-                      background: isLeading ? 'rgba(26,107,60,0.10)' : isOutbid ? 'rgba(220,38,38,0.08)' : 'rgba(244,160,37,0.10)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontSize: 18,
-                      flexShrink: 0,
-                    }}
-                  >
-                    {isLeading ? '🥇' : isOutbid ? '⬇️' : '🔨'}
-                  </div>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontWeight: 600, fontSize: 14 }}>{cropName}</div>
-                    <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                      Bid: {formatINR(b.amount)}/kg
+                    <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>
+                      Bid: {formatINR(b.amount || b.bid_amount || 0)}/kg
                     </div>
                   </div>
-                  <span className={`badge ${isLeading ? 'badge-green' : isOutbid ? 'badge-red' : 'badge-amber'}`} style={{ fontSize: 11 }}>
-                    {isLeading ? '🥇 Leading' : isOutbid ? '⬇ Outbid' : 'Active'}
+                  <span className={`badge ${badge.cls}`} style={{ fontSize: 11 }}>
+                    {badge.label}
                   </span>
                 </div>
-              );
+              )
             })
           )}
         </div>
       </div>
     </div>
-  );
+  )
 }

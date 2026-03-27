@@ -21,25 +21,25 @@ const NAV = {
     { to: '/trader/orders',   label: 'My Orders',    icon: <IconPackage size={17} /> },
     { to: '/trader/payments', label: 'Payments',     icon: <IconRupee size={17} />   },
   ],
-  mediator: [
-    { to: '/mediator',          label: 'Dashboard',      icon: <IconChart size={17} />  },
-    { to: '/mediator/tasks',    label: 'Assigned Tasks', icon: <IconTruck size={17} />  },
-    { to: '/mediator/verify',   label: 'Verify Quality', icon: <IconShield size={17} /> },
-    { to: '/mediator/payments', label: 'Payments',       icon: <IconRupee size={17} />  },
+  logistics: [
+    { to: '/logistics',          label: 'Dashboard',      icon: <IconChart size={17} />  },
+    { to: '/logistics/tasks',    label: 'Assigned Tasks', icon: <IconTruck size={17} />  },
+    { to: '/logistics/verify',   label: 'Verify Quality', icon: <IconShield size={17} /> },
+    { to: '/logistics/payments', label: 'Payments',       icon: <IconRupee size={17} />  },
   ],
 }
 
 const ROLE_META = {
   farmer:   { emoji: '🌾', label: 'Farmer',   color: '#1a6b3c' },
   trader:   { emoji: '🏪', label: 'Trader',   color: '#f4a025' },
-  mediator: { emoji: '🚚', label: 'Mediator', color: '#2980b9' },
+  logistics: { emoji: '🚚', label: 'logistics', color: '#2980b9' },
 }
 
 export default function Sidebar() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
 
-  // user.role is set by AuthContext — 'farmer' | 'trader' | 'mediator'
+  // user.role is set by AuthContext — 'farmer' | 'trader' | 'logistics'
   const role     = user?.role || 'farmer'
   const meta     = ROLE_META[role]      // correct emoji/label/color for this role
   const navItems = NAV[role] || NAV.farmer

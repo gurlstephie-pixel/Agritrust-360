@@ -12,27 +12,42 @@ export const AuthContext = createContext(null)
 /* ---------------- DEMO USERS ---------------- */
 
 const DEMO_MAP = {
-  'farmer@demo.com':   { id: 'F001', role: 'farmer' },
-  'trader@demo.com':   { id: 'T001', role: 'trader' },
-  'mediator@demo.com': { id: 'M001', role: 'mediator' },
+  'farmer@demo.com':    { id: 'F001', role: 'farmer',    name: 'Rajan Patel' },
+  'trader@demo.com':    { id: 'T001', role: 'trader',    name: 'Arjun Mehta' },
+  'logistics@demo.com': { id: 'M001', role: 'logistics', name: 'Priya Sharma' },
 }
 
 const DEMO_IDS = ['F001', 'T001', 'M001']
+
+function normalizeRole(role) {
+  if (!role) return 'farmer'
+  const lower = String(role).trim().toLowerCase()
+  if (lower === 'mediator') return 'logistics'
+  return lower
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
 
-  const [listings, setListings] = useState(MOCK_LISTINGS)
-  const [bids, setBids] = useState(MOCK_BIDS)
-  const [transactions, setTransactions] = useState(MOCK_TRANSACTIONS)
+  // We'll manage these per-user in state (especially important for demo)
+  const [listings, setListings] = useState([])
+  const [bids, setBids] = useState([])
+  const [transactions, setTransactions] = useState([])
 
   /* ---------------- SESSION INIT ---------------- */
 
   useEffect(() => {
+    const stored = sessionStorage.getItem('agri_mock_user')
+    if (stored) {
+      const parsed = JSON.parse(stored)
+      initializeDemoUser(parsed)
+      setLoading(false)
+      return
+    }
+
     if (!supabase) {
-      const stored = sessionStorage.getItem('agri_mock_user')
-      if (stored) setUser(JSON.parse(stored))
+      console.warn("Supabase not initialized")
       setLoading(false)
       return
     }
@@ -42,58 +57,105 @@ export function AuthProvider({ children }) {
       else setLoading(false)
     })
 
-    const { data: { subscription } } =
-      supabase.auth.onAuthStateChange((_event, session) => {
-        if (session?.user) loadProfile(session.user)
-        else {
-          setUser(null)
-          setLoading(false)
-        }
-      })
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) loadProfile(session.user)
+      else resetAuthState()
+    })
 
     return () => subscription.unsubscribe()
   }, [])
 
-  /* ---------------- PROFILE LOAD ---------------- */
+  /* ---------------- DEMO INITIALIZATION ---------------- */
+
+  function initializeDemoUser(demoData) {
+    const role = normalizeRole(demoData.role)
+
+    setUser({
+      id: demoData.id,
+      supabaseId: null,
+      name: demoData.name,
+      email: demoData.email || `${role}@demo.com`,
+      role,
+    })
+
+    // Role-specific mock data (prevents showing farmer listings to trader, etc.)
+    if (role === 'farmer') {
+      setListings(MOCK_LISTINGS.filter(l => l.farmer_id === demoData.id || !l.farmer_id))
+      setBids(MOCK_BIDS)
+      setTransactions(MOCK_TRANSACTIONS.filter(t => t.farmer_id === demoData.id))
+    } else if (role === 'trader') {
+      setListings([])
+      setBids(MOCK_BIDS.filter(b => b.trader_id === demoData.id))
+      setTransactions(MOCK_TRANSACTIONS.filter(t => t.trader_id === demoData.id))
+    } else if (role === 'logistics') {
+      setListings([])
+      setBids([])
+      setTransactions(MOCK_TRANSACTIONS.filter(t => t.logistics_id === demoData.id))
+    }
+  }
+
+  /* ---------------- PROFILE LOAD (REAL USERS ONLY) ---------------- */
 
   async function loadProfile(authUser) {
-    const demo = DEMO_MAP[authUser.email]
+    if (DEMO_IDS.includes(authUser?.id)) {
+      // Should never reach here for demo — safety guard
+      return
+    }
 
     try {
-      const { data: profile } = await supabase
+      const { data: profile, error } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', authUser.id)
         .maybeSingle()
 
-      applyUser(authUser, profile, demo)
+      if (error) throw error
+
+      applyUser(authUser, profile || {})
 
       if (!profile) {
         await supabase.from('profiles').upsert({
           id: authUser.id,
           name: authUser.email.split('@')[0],
           email: authUser.email,
-          role: demo?.role || 'farmer'
+          role: normalizeRole(authUser?.user_metadata?.role || 'farmer') // prefer auth metadata role if available
         })
       }
     } catch (err) {
       console.error('Profile error:', err)
-      applyUser(authUser, null, demo)
+      applyUser(authUser, {})
     } finally {
       setLoading(false)
     }
   }
 
-  function applyUser(authUser, profile, demo) {
+  function applyUser(authUser, profile) {
+    const resolvedRole = normalizeRole(
+      profile?.role || authUser?.user_metadata?.role || 'farmer'
+    )
+
     setUser({
-      ...authUser,
-      ...(profile || {}),
-      id: demo ? demo.id : authUser.id,
+      ...profile, // keep extra profile fields
+      id: authUser.id,
       supabaseId: authUser.id,
-      role: profile?.role || demo?.role || 'farmer',
       name: profile?.name || authUser.email.split('@')[0],
       email: authUser.email,
+      role: resolvedRole, // must come AFTER spread so it isn't overwritten
     })
+
+    setListings([])
+    setBids([])
+    setTransactions([])
+  }
+
+
+  function resetAuthState() {
+    setUser(null)
+    setListings([])
+    setBids([])
+    setTransactions([])
+    setLoading(false)
+    sessionStorage.removeItem('agri_mock_user')
   }
 
   /* ---------------- LOGIN ---------------- */
@@ -103,29 +165,32 @@ export function AuthProvider({ children }) {
       return { error: 'Email and password required' }
     }
 
-    // Demo login (NO Supabase call)
+    // Demo login
     if (DEMO_MAP[email]) {
-      const demoUser = {
+      const demo = {
         id: DEMO_MAP[email].id,
         role: DEMO_MAP[email].role,
-        name: email.split('@')[0],
+        name: DEMO_MAP[email].name,
         email,
       }
-
-      setUser(demoUser)
-      sessionStorage.setItem('agri_mock_user', JSON.stringify(demoUser))
-      return { data: demoUser }
+      sessionStorage.setItem('agri_mock_user', JSON.stringify(demo))
+      initializeDemoUser(demo)
+      return { data: demo }
     }
 
-    const { data, error } =
-      await supabase.auth.signInWithPassword({ email, password })
+    // Real login
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password })
 
     if (error) {
       console.error('[Auth] Login error:', error.message)
       return { error: error.message }
     }
 
-    return { data }
+    if (data.user) {
+      await loadProfile(data.user)
+    }
+
+    return { data: data.user }
   }
 
   /* ---------------- SIGN OUT ---------------- */
@@ -137,20 +202,20 @@ export function AuthProvider({ children }) {
       console.error('Sign out error:', err)
     }
 
-    sessionStorage.removeItem('agri_mock_user')
-    setUser(null)
+    resetAuthState()
   }
 
-  /* ---------------- HELPERS ---------------- */
+  /* ---------------- DERIVED VALUES ---------------- */
 
   const isDemoUser = DEMO_IDS.includes(user?.id)
 
-  const userListings = listings.filter(l => l.farmerId === user?.id)
-  const userBids = bids.filter(b => b.traderId === user?.id)
+  // Use correct column names (most Supabase apps use snake_case)
+  const userListings    = listings.filter(l => l.farmer_id === user?.id || l.farmerId === user?.id)
+  const userBids        = bids.filter(b => b.trader_id === user?.id || b.traderId === user?.id)
   const userTransactions = transactions.filter(t =>
-    t.farmerId === user?.id ||
-    t.traderId === user?.id ||
-    t.mediatorId === user?.id
+    t.farmer_id === user?.id    || t.farmerId === user?.id ||
+    t.trader_id  === user?.id   || t.traderId  === user?.id ||
+    t.logistics_id === user?.id || t.logisticsId === user?.id
   )
 
   return (
@@ -158,8 +223,8 @@ export function AuthProvider({ children }) {
       value={{
         user,
         loading,
-        login,        // ✅ login
-        signOut,      // ✅ signOut
+        login,
+        signOut,
         isDemoUser,
 
         listings,

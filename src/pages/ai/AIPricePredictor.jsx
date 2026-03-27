@@ -19,7 +19,7 @@ export default function AIPricePredictor({ cropName, quantity, location, onUsePr
       const month = new Date().toLocaleString('en-IN', { month: 'long', year: 'numeric' })
       setResult(await predictCropPrice(cropName, quantity || 100, location || 'India', month))
     } catch (e) {
-      setError(e.message?.includes('API_KEY') ? 'Add VITE_GEMINI_API_KEY to your .env file.' : 'AI unavailable. Try again.')
+      setError(e.message?.includes('API_KEY') ? 'Add VITE_OPENROUTER_API_KEY to your .env file.' : 'AI unavailable. Try again.')
     } finally { setLoading(false) }
   }
 

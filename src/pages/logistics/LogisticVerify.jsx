@@ -1,11 +1,11 @@
-// Agritrust 360/src/pages/mediator/MediatorVerify.jsx
+// Agritrust 360/src/pages/logistics/logisticsVerify.jsx
 // UPDATED — now includes AI Quality Grader panel
 import { useState } from 'react'
 import { useAuth } from '../../hooks/useAuth.js'
-import AIQualityGrader from '../../pages/ai/AIQualityGrader.jsx'
+import AIQualityGrader from '../ai/AIQualityGrader.jsx'
 import EmptyState from '../../components/ui/EmptyState.jsx'
 
-export default function MediatorVerify() {
+export default function logisticsVerify() {
   const { isDemoUser, listings } = useAuth()
   const [selected,  setSelected]  = useState(null)
   const [aiGrades,  setAiGrades]  = useState({})   // listingId → AI suggested grade

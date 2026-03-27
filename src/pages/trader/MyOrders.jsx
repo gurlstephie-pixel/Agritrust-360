@@ -1,188 +1,189 @@
 // src/pages/trader/MyOrders.jsx
+
 import { useEffect, useState } from 'react';
-import { useAuth } from '../../hooks/useAuth.js';
-import { supabase } from '../../lib/supabase.js';
-import Timeline from '../../components/mediator/Timeline.jsx';
-import EmptyState from '../../components/ui/EmptyState.jsx';
-import { formatINR, computePayouts, txnStatusLabel, txnStatusBadge } from '../../lib/utils.js';
+import { supabase } from '../../lib/supabase.js'
+import { useAuth } from '../../hooks/useAuth.js'
+import EmptyState from '../../components/ui/EmptyState.jsx'
+import { formatINR, formatDate } from '../../lib/utils.js'
 
 export default function MyOrders() {
-  const { user, isDemoUser, userTransactions } = useAuth();
-  const [transactions, setTransactions] = useState([]);
+  const { user } = useAuth();
+  const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState(null);
 
   useEffect(() => {
-    if (isDemoUser) {
-      setTransactions(userTransactions || []);
+    if (!user?.id) {
+      setErrorMsg("Please sign in to view your orders");
       setLoading(false);
       return;
     }
 
-    if (!user?.id || !supabase) {
-      setTransactions([]);
-      setLoading(false);
-      return;
-    }
+    const fetchOrders = async () => {
+      setLoading(true);
+      setErrorMsg(null);
 
-    setLoading(true);
-
-    const fetchTransactions = async () => {
       try {
         const { data, error } = await supabase
           .from('transactions')
-          .select('*')
-          .eq('trader_id', user.id)
+          .select(`
+            id,
+            listing_id,
+            farmer_id,
+            farmer_name,
+            crop,
+            quantity_kg,
+            agreed_price_per_kg,
+            total_amount,
+            status,
+            escrow_status,
+            created_at,
+            farmer:profiles!farmer_id (
+              name
+            ),
+            listings (
+              crop,
+              image_url,
+              farmer_name,
+              location
+            )
+          `)
+          .eq('trader_id', user.id)   // ← This is for trader view (buyer)
+          // .eq('farmer_id', user.id) // Uncomment this line for farmer view
           .order('created_at', { ascending: false });
 
-        if (error) {
-          console.error('Error fetching transactions:', error);
-          setTransactions([]);
-        } else {
-          setTransactions(data || []);
-        }
+        if (error) throw error;
+
+        console.log("Fetched orders from transactions:", data); // ← Debug log
+
+        setOrders(data || []);
       } catch (err) {
-        console.error('Unexpected error:', err);
-        setTransactions([]);
+        console.error("Orders fetch error:", err.message, err.details, err.hint);
+        setErrorMsg("Failed to load orders. " + (err.message || ""));
       } finally {
         setLoading(false);
       }
     };
 
-    fetchTransactions();
-
-    // Optional: real-time subscription (uncomment if desired)
-    // const channel = supabase
-    //   .channel('trader-transactions')
-    //   .on(
-    //     'postgres_changes',
-    //     { event: '*', schema: 'public', table: 'transactions', filter: `trader_id=eq.${user.id}` },
-    //     (payload) => {
-    //       // simplistic refresh — in real app you’d merge/update more smartly
-    //       fetchTransactions();
-    //     }
-    //   )
-    //   .subscribe();
-
-    // return () => { supabase.removeChannel(channel); };
-  }, [user?.id, isDemoUser, userTransactions]);
+    fetchOrders();
+  }, [user?.id]);
 
   if (loading) {
     return (
-      <div className="anim-fadeIn" style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ color: 'var(--muted)', fontSize: 16 }}>Loading your orders...</div>
+      <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <div style={{ color: '#6b7280', fontSize: 18 }}>Loading your orders...</div>
       </div>
     );
   }
 
-  return (
-    <div className="anim-fadeIn">
-      <div className="section-header">
-        <div>
-          <div className="section-title">My Orders</div>
-          <div className="section-sub">
-            {transactions.length} order{transactions.length !== 1 ? 's' : ''}
-          </div>
-        </div>
+  if (errorMsg) {
+    return (
+      <div style={{ padding: '40px', textAlign: 'center', color: '#dc2626' }}>
+        <h3>Error</h3>
+        <p>{errorMsg}</p>
       </div>
+    );
+  }
 
-      {transactions.length === 0 ? (
-        <EmptyState
-          icon="📦"
-          title="No orders yet"
-          description="Win a bid to create your first order. Browse available crops and place your bids."
-        />
-      ) : (
-        transactions.map((t) => {
-          const { deposit } = computePayouts(t.amount);
-          const paidDeposit = t.deposit || deposit;
+  if (orders.length === 0) {
+    return (
+      <EmptyState
+        icon="📦"
+        title="No orders yet"
+        description="Win a bid and your escrow-protected orders will appear here."
+      />
+    );
+  }
 
-          return (
-            <div key={t.id} className="card card-p anim-slideUp" style={{ marginBottom: 24 }}>
-              {/* Header */}
-              <div
+  return (
+    <div style={{ padding: '32px' }}>
+      <h2 style={{ marginBottom: '32px', fontSize: '28px', fontWeight: 700 }}>
+        My Orders
+      </h2>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        {orders.map((order) => (
+          <div
+            key={order.id}
+            style={{
+              border: '1px solid #e5e7eb',
+              borderRadius: '16px',
+              padding: '24px',
+              background: '#fff',
+              boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h3 style={{ margin: 0, fontSize: 22 }}>
+                {order.crop || order.listings?.crop || 'Order'}
+              </h3>
+              <span
                 style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'flex-start',
-                  marginBottom: 20,
+                  padding: '8px 16px',
+                  borderRadius: '999px',
+                  fontSize: 14,
+                  fontWeight: 600,
+                  background: order.status === 'completed' ? '#dcfce7' : '#fef3c7',
+                  color: order.status === 'completed' ? '#166534' : '#d97706'
                 }}
               >
-                <div>
-                  <div style={{ fontFamily: "'Syne', sans-serif", fontWeight: 700, fontSize: 20 }}>
-                    {t.crop || t.listing_crop || 'Produce'}
-                  </div>
-                  <div style={{ color: 'var(--muted)', fontSize: 13, marginTop: 4 }}>
-                    Farmer: <strong>{t.farmerName || t.farmer_name || '—'}</strong>
-                    {(t.mediatorName || t.mediator_name) && (
-                      <>
-                        {' · '}Mediator: <strong>{t.mediatorName || t.mediator_name}</strong>
-                      </>
-                    )}
-                  </div>
-                </div>
-                <span className={`badge ${txnStatusBadge(t.status)}`}>
-                  {txnStatusLabel(t.status)}
-                </span>
-              </div>
+                {order.status?.toUpperCase() || 'PENDING'}
+              </span>
+            </div>
 
-              {/* Financials */}
-              <div className="grid-3" style={{ gap: 12, marginBottom: 28 }}>
-                <div style={{ background: 'var(--light)', borderRadius: 12, padding: 16 }}>
-                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>Total Amount</div>
-                  <div style={{ fontFamily: "'Syne', sans-serif", fontWeight: 800, fontSize: 22 }}>
-                    {formatINR(t.amount)}
-                  </div>
-                </div>
+            {order.listings?.image_url && (
+              <img
+                src={order.listings.image_url}
+                alt={order.crop}
+                style={{
+                  width: '100%',
+                  height: '180px',
+                  objectFit: 'cover',
+                  borderRadius: '12px',
+                  marginBottom: '20px'
+                }}
+              />
+            )}
 
-                <div style={{ background: 'rgba(232,93,38,0.08)', borderRadius: 12, padding: 16 }}>
-                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>10% Deposit Paid</div>
-                  <div
-                    style={{
-                      fontFamily: "'Syne', sans-serif",
-                      fontWeight: 800,
-                      fontSize: 22,
-                      color: 'var(--accent)',
-                    }}
-                  >
-                    {formatINR(paidDeposit)}
-                  </div>
-                </div>
-
-                <div style={{ background: 'var(--info-light)', borderRadius: 12, padding: 16 }}>
-                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>Remaining (on delivery)</div>
-                  <div
-                    style={{
-                      fontFamily: "'Syne', sans-serif",
-                      fontWeight: 800,
-                      fontSize: 22,
-                      color: 'var(--info)',
-                    }}
-                  >
-                    {formatINR(t.amount - paidDeposit)}
-                  </div>
-                </div>
-              </div>
-
-              {/* Timeline */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '24px' }}>
               <div>
-                <div
-                  style={{
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: 'var(--muted)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.08em',
-                    marginBottom: 16,
-                  }}
-                >
-                  Order Timeline
+                <div style={{ fontSize: 13, color: '#6b7280' }}>Farmer</div>
+                <div style={{ fontWeight: 600, fontSize: 18 }}>
+                  {order.farmer_name || order.farmer?.name || order.listings?.farmer_name || 'Unknown Farmer'}
                 </div>
-                <Timeline steps={t.timeline} />
+              </div>
+              <div>
+                <div style={{ fontSize: 13, color: '#6b7280' }}>Quantity</div>
+                <div style={{ fontWeight: 600, fontSize: 18 }}>
+                  {order.quantity_kg?.toLocaleString() || '?'} kg
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 13, color: '#6b7280' }}>Price</div>
+                <div style={{ fontWeight: 600, fontSize: 18 }}>
+                  ₹{order.agreed_price_per_kg?.toFixed(2) || '?'} /kg
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 13, color: '#6b7280' }}>Total</div>
+                <div style={{ fontWeight: 600, fontSize: 18 }}>
+                  ₹{order.total_amount?.toLocaleString() || '?'}
+                </div>
+              </div>
+              <div>
+                <div style={{ fontSize: 13, color: '#6b7280' }}>Escrow Status</div>
+                <div style={{ fontWeight: 600, fontSize: 18 }}>
+                  {order.escrow_status?.toUpperCase() || 'PENDING'}
+                </div>
               </div>
             </div>
-          );
-        })
-      )}
+
+            <div style={{ fontSize: 14, color: '#6b7280' }}>
+              Created: {formatDate(order.created_at)}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

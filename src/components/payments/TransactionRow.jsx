@@ -2,7 +2,7 @@
 import { formatINR, txnStatusLabel, txnStatusBadge } from '../../lib/utils.js'
 import ProgressBar from '../ui/ProgressBar.jsx'
 
-const STEP_PCT = { pending_deposit:15, deposit_paid:35, mediator_assigned:50, in_transit:70, delivered:90, settled:100 }
+const STEP_PCT = { pending_deposit:15, deposit_paid:35, logistics_assigned:50, in_transit:70, delivered:90, settled:100 }
 
 export default function TransactionRow({ transaction, shareAmount, shareLabel }) {
   const { id, crop, amount, status } = transaction

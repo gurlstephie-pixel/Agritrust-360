@@ -1,4 +1,4 @@
-// Agritrust 360/src/components/mediator/VerifyForm.jsx
+// Agritrust 360/src/components/logistics/VerifyForm.jsx
 import { useState } from 'react'
 import ChemicalsPanel from '../listings/ChemicalsPanel.jsx'
 import { IconShield, IconFlag } from '../ui/Icons.jsx'

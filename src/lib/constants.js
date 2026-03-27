@@ -5,15 +5,15 @@
 
 // Maps Supabase role → mock data ID so dashboards show demo data
 export const ROLE_MOCK_IDS = {
-  farmer:   { id: 'F001', name: 'Rajan Patel' },
+  farmer:   { id: 'user.id', name: 'Rajan Patel' },
   trader:   { id: 'T001', name: 'Arjun Mehta' },
-  mediator: { id: 'M001', name: 'Priya Sharma' },
+  logistics: { id: 'M001', name: 'Priya Sharma' },
 }
 
 export const ROLES = {
   FARMER:   'farmer',
   TRADER:   'trader',
-  MEDIATOR: 'mediator',
+  logistics: 'logistics',
 }
 
 export const LISTING_STATUS = {
@@ -27,7 +27,7 @@ export const LISTING_STATUS = {
 export const TRANSACTION_STATUS = {
   PENDING_DEPOSIT:   'pending_deposit',
   DEPOSIT_PAID:      'deposit_paid',
-  MEDIATOR_ASSIGNED: 'mediator_assigned',
+  logistics_ASSIGNED: 'logistics_assigned',
   IN_TRANSIT:        'in_transit',
   DELIVERED:         'delivered',
   SETTLED:           'settled',
@@ -43,7 +43,7 @@ export const BID_STATUS = {
 
 export const PAYMENT_SPLITS = {
   FARMER:   0.85,   // 85 %
-  MEDIATOR: 0.05,   // 5 %
+  logistics: 0.05,   // 5 %
   PLATFORM: 0.10,   // 10 % (deposit)
   DEPOSIT:  0.10,   // 10 % paid up-front by trader
 }
@@ -71,14 +71,14 @@ export const WATER_SOURCES = [
 
 /* ── Demo mock users (used when Supabase is not configured) ── */
 export const MOCK_USERS = {
-  'farmer@demo.com':   { password: 'demo123', role: ROLES.FARMER,   name: 'Rajan Patel',  id: 'F001' },
+  'farmer@demo.com':   { password: 'demo123', role: ROLES.FARMER,   name: 'Rajan Patel',  id: 'user.id' },
   'trader@demo.com':   { password: 'demo123', role: ROLES.TRADER,   name: 'Arjun Mehta',  id: 'T001' },
-  'mediator@demo.com': { password: 'demo123', role: ROLES.MEDIATOR, name: 'Priya Sharma', id: 'M001' },
+  'logistics@demo.com': { password: 'demo123', role: ROLES.logistics, name: 'Priya Sharma', id: 'M001' },
 }
 
 export const MOCK_LISTINGS = [
   {
-    id: 1, farmerId: 'F001', farmerName: 'Rajan Patel',
+    id: 1, farmerId: 'user.id', farmerName: 'Rajan Patel',
     crop: 'Organic Tomatoes', quantity: '500', unit: 'kg',
     pricePerUnit: 45, location: 'Nashik, Maharashtra',
     quality: 'Grade A', harvest: '2025-02-20',
@@ -136,14 +136,14 @@ export const MOCK_BIDS = [
 export const MOCK_TRANSACTIONS = [
   {
     id: 1, listingId: 1, crop: 'Organic Tomatoes',
-    farmerName: 'Rajan Patel', traderName: 'Arjun Mehta', mediatorName: 'Priya Sharma',
-    farmerId: 'F001', traderId: 'T001', mediatorId: 'M001',
+    farmerName: 'Rajan Patel', traderName: 'Arjun Mehta', logisticsName: 'Priya Sharma',
+    farmerId: 'user.id', traderId: 'T001', logisticsId: 'M001',
     amount: 29000, deposit: 2900,
     status: 'in_transit',
     timeline: [
       { event: 'Bid Won',          date: 'Feb 10', done: true  },
       { event: '10% Deposit Paid', date: 'Feb 11', done: true  },
-      { event: 'Mediator Assigned',date: 'Feb 11', done: true  },
+      { event: 'logistics Assigned',date: 'Feb 11', done: true  },
       { event: 'Pickup In Progress',date: 'Feb 13',done: false },
       { event: 'Delivery Confirmed',date: '—',     done: false },
       { event: 'Final Payment',    date: '—',      done: false },

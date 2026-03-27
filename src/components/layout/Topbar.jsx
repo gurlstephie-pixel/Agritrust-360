@@ -14,16 +14,16 @@ const PAGE_TITLES = {
   '/trader/bids':         'My Bids',
   '/trader/orders':       'My Orders',
   '/trader/payments':     'Payments',
-  '/mediator':            'Dashboard',
-  '/mediator/tasks':      'Assigned Tasks',
-  '/mediator/verify':     'Verify Quality',
-  '/mediator/payments':   'Payments',
+  '/logistics':            'Dashboard',
+  '/logistics/tasks':      'Assigned Tasks',
+  '/logistics/verify':     'Verify Quality',
+  '/logistics/payments':   'Payments',
 }
 
 const ROLE_META = {
   farmer:   { emoji: '🌾', label: 'Farmer',   cls: 'badge-green' },
   trader:   { emoji: '🏪', label: 'Trader',   cls: 'badge-amber' },
-  mediator: { emoji: '🚚', label: 'Mediator', cls: 'badge-blue'  },
+  logistics: { emoji: '🚚', label: 'logistics', cls: 'badge-blue'  },
 }
 
 export default function Topbar() {

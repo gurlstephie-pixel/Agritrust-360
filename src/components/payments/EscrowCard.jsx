@@ -6,7 +6,7 @@ import { formatINR, txnStatusLabel, txnStatusBadge } from '../../lib/utils.js'
 const STEP_PCT = {
   pending_deposit:   15,
   deposit_paid:      35,
-  mediator_assigned: 50,
+  logistics_assigned: 50,
   in_transit:        70,
   delivered:         90,
   settled:          100,

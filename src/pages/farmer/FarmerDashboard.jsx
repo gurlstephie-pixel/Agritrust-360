@@ -1,170 +1,199 @@
-// Agritrust 360/src/pages/farmer/FarmerDashboard.jsx
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth.js'
 import { supabase } from '../../lib/supabase.js'
 import Button from '../../components/ui/Button.jsx'
-import StatCard from '../../components/ui/StatCard.jsx'
 import EmptyState from '../../components/ui/EmptyState.jsx'
 import { formatINR } from '../../lib/utils.js'
 
-const DEMO_IDS = ['F001', 'T001', 'M001']
-
-export default function FarmerDashboard() {
-  const { user, userListings, userBids } = useAuth()
-  const navigate = useNavigate()
-
-  const isDemoUser = DEMO_IDS.includes(user?.id)
-
-  // Real DB data for registered users
-  const [dbListings, setDbListings] = useState(null)
-  const [dbBids,     setDbBids]     = useState(null)
-  const [dbLoading,  setDbLoading]  = useState(false)
-
-  useEffect(() => {
-    if (isDemoUser || !supabase || !user?.id) return
-
-    setDbLoading(true)
-    supabase
-      .from('listings')
-      .select('*')
-      .eq('farmer_id', user.id)
-      .order('created_at', { ascending: false })
-      .then(({ data }) => {
-        const mapped = (data || []).map(l => ({
-          id:          l.id,
-          farmerId:    l.farmer_id,
-          farmerName:  l.farmer_name,
-          crop:        l.crop,
-          quantity:    l.quantity,
-          unit:        l.unit,
-          pricePerUnit:l.price_per_unit,
-          quality:     l.quality_grade,
-          location:    l.location,
-          status:      l.status || 'active',
-          currentBid:  l.current_bid || 0,
-          bidCount:    l.bid_count   || 0,
-          image:       l.image_url   || l.images?.[0],
-          images:      l.images      || [],
-          createdAt:   l.created_at,
-        }))
-        setDbListings(mapped)
-
-        if (mapped.length > 0) {
-          supabase.from('bids').select('*').in('listing_id', mapped.map(l=>l.id))
-            .then(({ data: bData }) => {
-              setDbBids((bData||[]).map(b=>({
-                id:        b.id,
-                listingId: b.listing_id,
-                traderId:  b.trader_id,
-                traderName:b.trader_name || 'Trader',
-                amount:    b.amount,
-                status:    b.status,
-                createdAt: b.created_at,
-              })))
-            })
-        } else {
-          setDbBids([])
-        }
-        setDbLoading(false)
-      })
-      .catch(() => setDbLoading(false))
-  }, [user?.id, isDemoUser])
-
-  // Use DB data for real users, context mock data for demo users
-  const mine   = isDemoUser ? userListings   : (dbListings ?? [])
-  const myBids = isDemoUser ? userBids       : (dbBids     ?? [])
-  const active = mine.filter(l => l.status === 'active' || l.status === 'bidding')
-  const totalEarned = mine
-    .filter(l => l.status === 'sold')
-    .reduce((s, l) => s + parseFloat(l.currentBid || l.pricePerUnit || 0) * parseFloat(l.quantity || 0), 0)
-
-  if (dbLoading) return (
-    <div style={{ display:'flex', alignItems:'center', justifyContent:'center', height:320, color:'var(--muted)' }}>
-      <div style={{ textAlign:'center' }}>
-        <div style={{ fontSize:36, marginBottom:12 }}>🌾</div>
-        Loading your farm data...
-      </div>
+function StatCard({ icon, label, value }) {
+  return (
+    <div style={{ background: '#fff', padding: 20, borderRadius: 12 }}>
+      <div>{icon}</div>
+      <h2 style={{ margin: '8px 0 4px' }}>{value}</h2>
+      <p style={{ margin: 0, color: '#6b7280' }}>{label}</p>
     </div>
   )
+}
+
+const DEMO_IDS = ['user.id', 'T001', 'M001', 'F001']
+
+export default function FarmerDashboard() {
+  const { user, userListings, userBids, userTransactions } = useAuth()
+  const navigate = useNavigate()
+  const isDemoUser = DEMO_IDS.includes(user?.id)
+
+  const [dbListings, setDbListings] = useState([])
+  const [dbBids, setDbBids] = useState([])
+  const [dbTxns, setDbTxns] = useState([])
+  const [loading, setLoading] = useState(false)
+
+  const loadData = useCallback(async () => {
+    if (isDemoUser || !user?.id) return
+    const uid = user.supabaseId || user.id
+    if (!uid) return
+
+    setLoading(true)
+    try {
+      const { data: listings, error: lError } = await supabase
+        .from('listings')
+        .select('*')
+        .eq('farmer_id', uid)
+        .order('created_at', { ascending: false })
+
+      if (lError) throw lError
+
+      const mappedListings = (listings || []).map(l => ({
+        id: l.id,
+        crop: l.crop,
+        quantity: l.quantity_kg || l.quantity || 0,
+        unit: l.unit || 'kg',
+        status: l.status || 'active',
+        currentBid: Number(l.current_bid || 0),
+        bidCount: Number(l.bid_count || 0),
+      }))
+
+      let enrichedListings = mappedListings
+      if (mappedListings.length > 0) {
+        const listingIds = mappedListings.map(l => l.id)
+        const { data: bids, error: bError } = await supabase
+          .from('bids')
+          .select('*')
+          .in('listing_id', listingIds)
+          .order('created_at', { ascending: false })
+        if (bError) throw bError
+        setDbBids(bids || [])
+
+        const bidStats = (bids || []).reduce((acc, row) => {
+          const key = row.listing_id
+          if (!acc[key]) acc[key] = { count: 0, max: 0 }
+          acc[key].count += 1
+          const amt = Number(row.bid_amount || 0)
+          if (amt > acc[key].max) acc[key].max = amt
+          return acc
+        }, {})
+
+        enrichedListings = mappedListings.map(l => ({
+          ...l,
+          bidCount: bidStats[l.id]?.count ?? l.bidCount ?? 0,
+          currentBid: Math.max(Number(l.currentBid || 0), Number(bidStats[l.id]?.max || 0)),
+        }))
+      } else {
+        setDbBids([])
+      }
+
+      setDbListings(enrichedListings)
+
+      const { data: txns, error: tError } = await supabase
+        .from('transactions')
+        .select('*')
+        .eq('farmer_id', uid)
+        .order('created_at', { ascending: false })
+      if (tError) throw tError
+      setDbTxns(txns || [])
+    } catch (err) {
+      console.error('FarmerDashboard load error:', err)
+    } finally {
+      setLoading(false)
+    }
+  }, [isDemoUser, user?.id, user?.supabaseId])
+
+  useEffect(() => {
+    if (isDemoUser || !user?.id) return
+    loadData()
+
+    const interval = setInterval(loadData, 8000)
+    const onFocus = () => loadData()
+    window.addEventListener('focus', onFocus)
+
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [isDemoUser, user?.id, loadData])
+
+  const mine = isDemoUser ? userListings || [] : dbListings
+  const myBids = isDemoUser ? userBids || [] : dbBids
+  const myTxns = isDemoUser ? userTransactions || [] : dbTxns
+  const bidsFromListings = mine.reduce(
+    (sum, l) => sum + Number(l.bidCount || l.bid_count || 0),
+    0
+  )
+  const bidStatValue = isDemoUser ? myBids.length : Math.max(myBids.length, bidsFromListings)
+
+  const active = mine.filter(l => ['active', 'bidding'].includes(String(l.status || '').toLowerCase()))
+
+  const escrowEarned = myTxns
+    .filter(t => ['released', 'settled'].includes(String(t.escrow_status || t.status || '').toLowerCase()))
+    .reduce((sum, t) => sum + Number(t.farmer_share || t.amount || t.total_amount || 0), 0)
+
+  const greeting =
+    new Date().getHours() < 12
+      ? 'Good morning'
+      : new Date().getHours() < 17
+        ? 'Good afternoon'
+        : 'Good evening'
+
+  if (loading) return <div style={{ padding: 40 }}>Loading...</div>
 
   return (
-    <div className="anim-fadeIn">
-      <div style={{ marginBottom:28 }}>
-        <h2 style={{ fontFamily:"'Syne',sans-serif", fontSize:24, fontWeight:800, color:'var(--dark)' }}>
-          Good morning, {user?.name?.split(' ')[0] || 'Farmer'}! 🌤️
-        </h2>
-        <p style={{ color:'var(--muted)', marginTop:4, fontSize:14 }}>
-          {isDemoUser ? 'You are viewing demo data.' : 'Here\'s your live farm activity.'}
-        </p>
+    <div>
+      <h2>{greeting}, {user?.name?.split(' ')[0] || 'Farmer'}</h2>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10 }}>
+        <StatCard icon="Listings" label="Listings" value={mine.length} />
+        <StatCard icon="Active" label="Active" value={active.length} />
+        <StatCard icon="Bids" label="Bids" value={bidStatValue} />
+        <StatCard icon="Earned" label="Earned" value={formatINR(escrowEarned)} />
       </div>
 
-      <div className="grid-4" style={{ marginBottom:28 }}>
-        <StatCard icon="📦" label="Total Listings" value={mine.length}     sub="all produce"   color="var(--primary)"   />
-        <StatCard icon="🔴" label="Active/Live"    value={active.length}   sub="accepting bids" color="var(--secondary)" />
-        <StatCard icon="💬" label="Bids Received"  value={myBids.length}   sub="from traders"  color="var(--info)"      />
-        <StatCard icon="💰" label="Total Earned"   value={totalEarned > 0 ? formatINR(totalEarned) : '₹0'} sub="from sales" color="var(--purple)" />
-      </div>
-
-      <div className="grid-2">
-        {/* Listings */}
-        <div className="card card-p">
-          <div className="section-header">
-            <div className="section-title" style={{ fontSize:16 }}>My Listings</div>
-            <Button variant="ghost" size="sm" onClick={()=>navigate('/farmer/listings')}>View All</Button>
-          </div>
-
-          {mine.length === 0 ? (
-            <EmptyState icon="🌱" title="No listings yet"
-              action={<Button variant="primary" size="sm" onClick={()=>navigate('/farmer/listings/add')}>+ Add First Listing</Button>} />
-          ) : mine.slice(0,5).map(l=>(
-            <div key={l.id} style={{ display:'flex', alignItems:'center', gap:12, padding:'12px 0', borderBottom:'1px solid var(--border)' }}>
-              <img src={l.image||'https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=100'} alt={l.crop}
-                style={{ width:46, height:46, borderRadius:10, objectFit:'cover', flexShrink:0 }}
-                onError={e=>{e.target.src='https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=100'}} />
-              <div style={{ flex:1 }}>
-                <div style={{ fontWeight:600, fontSize:14 }}>{l.crop}</div>
-                <div style={{ fontSize:12, color:'var(--muted)', marginTop:2 }}>{l.quantity} {l.unit} · {formatINR(l.currentBid||l.pricePerUnit)}/{l.unit}</div>
-              </div>
-              <span className={`badge ${l.status==='bidding'?'badge-amber':l.status==='sold'?'badge-blue':'badge-green'}`}>
-                {l.status==='bidding'?'🔴 Live':l.status}
-              </span>
+      {mine.length === 0 ? (
+        <EmptyState
+          icon="Seed"
+          title="No listings"
+          description="Add your first crop"
+          action={<Button onClick={() => navigate('/farmer/listings/add')}>Add Listing</Button>}
+        />
+      ) : (
+        <div style={{ marginTop: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <h3 style={{ margin: 0 }}>Recent Listings</h3>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Button variant="outline" onClick={() => navigate('/farmer/listings')}>View All</Button>
+              <Button onClick={() => navigate('/farmer/listings/add')}>Add Listing</Button>
             </div>
-          ))}
-
-          <div style={{ marginTop:16 }}>
-            <Button variant="primary" size="sm" onClick={()=>navigate('/farmer/listings/add')}>+ Add New Listing</Button>
-          </div>
-        </div>
-
-        {/* Bids */}
-        <div className="card card-p">
-          <div className="section-header">
-            <div className="section-title" style={{ fontSize:16 }}>Recent Bids</div>
-            <Button variant="ghost" size="sm" onClick={()=>navigate('/farmer/bids')}>View All</Button>
           </div>
 
-          {myBids.length === 0 ? (
-            <EmptyState icon="🔨" title="No bids yet" description="Traders will bid once your listings are live." />
-          ) : myBids.slice(0,5).map(b=>{
-            const l = mine.find(li=>li.id===(b.listingId||b.listing_id))
-            return (
-              <div key={b.id} style={{ display:'flex', alignItems:'center', gap:12, padding:'12px 0', borderBottom:'1px solid var(--border)' }}>
-                <div style={{ width:40, height:40, borderRadius:10, background:'rgba(244,160,37,0.12)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:18, flexShrink:0 }}>🔨</div>
-                <div style={{ flex:1 }}>
-                  <div style={{ fontWeight:600, fontSize:14 }}>{l?.crop||'Listing'}</div>
-                  <div style={{ fontSize:12, color:'var(--muted)', marginTop:2 }}>
-                    {b.traderName||b.trader_name||'Trader'}
-                  </div>
+          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))' }}>
+            {mine.slice(0, 6).map(l => (
+              <div key={l.id} style={{ background: '#fff', border: '1px solid #e5e7eb', borderRadius: 12, padding: 14 }}>
+                <div style={{ fontWeight: 700, marginBottom: 6 }}>{l.crop || 'Unnamed Crop'}</div>
+                <div style={{ color: '#6b7280', fontSize: 13, marginBottom: 8 }}>
+                  {l.quantity || l.quantity_kg || 0} {l.unit || 'kg'}
                 </div>
-                <div style={{ fontFamily:"'Syne',sans-serif", fontWeight:800, color:'var(--primary)', fontSize:16 }}>
-                  {formatINR(b.amount)}
+                <div style={{ fontSize: 12, color: '#374151', marginBottom: 10 }}>
+                  Status: {l.status || 'active'} | Current Bid: {formatINR(l.currentBid || l.current_bid || 0)}
                 </div>
+                <button
+                  onClick={() => navigate('/farmer/listings')}
+                  style={{
+                    width: '100%',
+                    border: 'none',
+                    borderRadius: 8,
+                    background: '#166534',
+                    color: '#fff',
+                    padding: '8px 10px',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                  }}
+                >
+                  Open Listing
+                </button>
               </div>
-            )
-          })}
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

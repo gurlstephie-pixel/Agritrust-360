@@ -38,9 +38,9 @@ export function splitComma(str = '') {
 export function computePayouts(total) {
   const deposit  = Math.round(total * 0.10)
   const farmer   = Math.round(total * 0.85)
-  const mediator = Math.round(total * 0.05)
-  const platform = total - farmer - mediator
-  return { deposit, farmer, mediator, platform }
+  const logistics = Math.round(total * 0.05)
+  const platform = total - farmer - logistics
+  return { deposit, farmer, logistics, platform }
 }
 
 /** Badge variant for listing status */
@@ -67,7 +67,7 @@ export function txnStatusBadge(status) {
   const map = {
     pending_deposit:   'badge-red',
     deposit_paid:      'badge-amber',
-    mediator_assigned: 'badge-blue',
+    logistics_assigned: 'badge-blue',
     in_transit:        'badge-amber',
     delivered:         'badge-green',
     settled:           'badge-purple',
@@ -80,7 +80,7 @@ export function txnStatusLabel(status) {
   const map = {
     pending_deposit:   '⏳ Awaiting Deposit',
     deposit_paid:      '💳 Deposit Paid',
-    mediator_assigned: '🚚 Mediator Assigned',
+    logistics_assigned: '🚚 logistics Assigned',
     in_transit:        '🚛 In Transit',
     delivered:         '✅ Delivered',
     settled:           '💰 Settled',

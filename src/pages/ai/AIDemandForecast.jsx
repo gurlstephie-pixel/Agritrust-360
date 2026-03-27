@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../hooks/useAuth.js'
 import { forecastDemand } from '../../lib/geminiService.js'
+import { supabase } from '../../lib/supabase.js'
 
 const HEALTH    = {
   Bullish: { icon: '🐂', color: '#16a34a', bg: 'rgba(22,163,74,0.08)', label: 'Bullish Market' },
@@ -15,16 +16,62 @@ const TREND_ICON = { Rising: '📈', Stable: '➡️', Falling: '📉' }
 const DEMAND_W   = { High: '88%', Medium: '52%', Low: '22%' }
 
 export default function AIDemandForecast() {
-  const { listings } = useAuth()
+  const { listings, userTransactions, user } = useAuth()
   const [loading, setLoading] = useState(true)
   const [result,  setResult]  = useState(null)
+  const [feed, setFeed] = useState([])
   const [error,   setError]   = useState('')
   const [ts,      setTs]      = useState('')
 
   const run = async () => {
     setLoading(true); setError('')
     try {
-      const data = await forecastDemand(listings)
+      const role = String(user?.role || '').toLowerCase()
+      let source = role === 'logistics' && (!listings || listings.length === 0)
+        ? (userTransactions || []).map(t => ({
+            id: t.id,
+            crop: t.crop || t.listing_crop || 'Produce',
+            quantity_kg: t.quantity_kg || 0,
+            bid_count: 0,
+            status: t.escrow_status || t.status || 'pending',
+            location: t.location || null,
+          }))
+        : (listings || [])
+
+      // Best-effort: enrich bid_count/current_bid from bids table (works well for Farmer views).
+      // For Trader/Logistics, this depends on your RLS policies.
+      try {
+        const ids = (source || []).map(l => l.id).filter(Boolean)
+        if (supabase && ids.length > 0) {
+          const { data: bids, error: bErr } = await supabase
+            .from('bids')
+            .select('listing_id,bid_amount')
+            .in('listing_id', ids)
+
+          if (!bErr && Array.isArray(bids) && bids.length > 0) {
+            const stats = bids.reduce((acc, row) => {
+              const key = row.listing_id
+              if (!acc[key]) acc[key] = { count: 0, max: 0 }
+              acc[key].count += 1
+              const amt = Number(row.bid_amount || 0)
+              if (amt > acc[key].max) acc[key].max = amt
+              return acc
+            }, {})
+
+            source = (source || []).map(l => ({
+              ...l,
+              bid_count: stats[l.id]?.count ?? Number(l.bid_count || 0),
+              current_bid: Math.max(Number(l.current_bid || 0), Number(stats[l.id]?.max || 0)),
+            }))
+          }
+        }
+      } catch {
+        // ignore enrichment errors (RLS/permissions/etc)
+      }
+
+      setFeed(source || [])
+
+      const data = await forecastDemand(source)
       setResult(data)
       setTs(new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }))
     } catch (e) {
@@ -32,10 +79,30 @@ export default function AIDemandForecast() {
     } finally { setLoading(false) }
   }
 
-  useEffect(() => { run() }, [])
+  const role = String(user?.role || '').toLowerCase()
+  const activeSource = (feed && feed.length > 0)
+    ? feed
+    : role === 'logistics' && (!listings || listings.length === 0)
+      ? (userTransactions || []).map(t => ({
+          id: t.id,
+          status: t.escrow_status || t.status || 'pending',
+          bid_count: 0,
+          current_bid: t.total_amount || t.amount || 0,
+        }))
+      : (listings || [])
+
+  const listingSignature = (activeSource || [])
+    .map(l => `${l.id || ''}:${l.status || ''}:${l.bid_count || 0}:${l.current_bid || 0}`)
+    .join('|')
+
+  useEffect(() => {
+    run()
+    const t = setInterval(run, 15000)
+    return () => clearInterval(t)
+  }, [listingSignature])
 
   const h      = result ? (HEALTH[result.overallHealth] || HEALTH.Neutral) : null
-  const active = listings.filter(l => l.status === 'bidding' || l.status === 'active')
+  const active = (activeSource || []).filter(l => ['bidding', 'active', 'pending', 'payment_held'].includes(String(l.status || '').toLowerCase()))
 
   return (
     <div className="anim-fadeIn">

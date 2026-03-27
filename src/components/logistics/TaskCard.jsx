@@ -1,11 +1,11 @@
-// Agritrust 360/src/components/mediator/TaskCard.jsx
+// Agritrust 360/src/components/logistics/TaskCard.jsx
 import Timeline from './Timeline.jsx'
 import { formatINR, computePayouts, txnStatusLabel, txnStatusBadge } from '../../lib/utils.js'
 import { IconCheck, IconPhone } from '../ui/Icons.jsx'
 
 export default function TaskCard({ transaction, onConfirmDelivery, onContact }) {
   const { crop, farmerName, traderName, amount, status, timeline } = transaction
-  const { mediator } = computePayouts(amount)
+  const { logistics } = computePayouts(amount)
 
   return (
     <div className="card card-p anim-slideUp" style={{ marginBottom:16 }}>
@@ -28,7 +28,7 @@ export default function TaskCard({ transaction, onConfirmDelivery, onContact }) 
         </div>
         <div style={{ background:'var(--primary-light)', borderRadius:12, padding:14 }}>
           <div style={{ fontSize:12, color:'var(--muted)' }}>Your Commission (5%)</div>
-          <div style={{ fontFamily:"'Syne',sans-serif", fontWeight:800, fontSize:22, color:'var(--primary)' }}>{formatINR(mediator)}</div>
+          <div style={{ fontFamily:"'Syne',sans-serif", fontWeight:800, fontSize:22, color:'var(--primary)' }}>{formatINR(logistics)}</div>
         </div>
       </div>
 

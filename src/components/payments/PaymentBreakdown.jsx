@@ -2,11 +2,11 @@
 import { formatINR, computePayouts } from '../../lib/utils.js'
 
 export default function PaymentBreakdown({ total }) {
-  const { deposit, farmer, mediator, platform } = computePayouts(total)
+  const { deposit, farmer, logistics, platform } = computePayouts(total)
 
   const rows = [
     { label:'🌾 Farmer Payout',   pct:'85%', amount:farmer,   color:'var(--primary)'  },
-    { label:'🚚 Mediator Commission', pct:'5%', amount:mediator, color:'var(--info)'    },
+    { label:'🚚 logistics Commission', pct:'5%', amount:logistics, color:'var(--info)'    },
     { label:'🏛️ Platform Fee',    pct:'10%', amount:platform, color:'var(--muted)'     },
   ]
 

@@ -1,86 +1,180 @@
 // src/hooks/useAuth.js
-import { useContext, useEffect, useState } from 'react'
-import { AuthContext } from '../context/AuthContext.jsx'
-import { supabase } from '../lib/supabase.js'
+import { useContext, useEffect, useState } from "react";
+import { AuthContext } from "../context/AuthContext.jsx";
+import { supabase } from "../lib/supabase.js";
+
+const DEMO_USER_ID = "demo-user";
+
+function isMissingColumnError(error) {
+  const msg = String(error?.message || "").toLowerCase();
+  return error?.code === "42703" || error?.code === "PGRST204" || msg.includes("does not exist") || msg.includes("schema cache");
+}
 
 const MOCK_LISTINGS = [
-  { id:'mock-1', crop:'Organic Tomatoes', crop_name:'Organic Tomatoes', farmerName:'Rajan Patel', farmer_name:'Rajan Patel', farmerId:'F001', farmer_id:'F001', quantity:500, quantity_kg:500, location:'Nashik, Maharashtra', status:'bidding', currentBid:58, current_bid:58, pricePerUnit:45, price_per_kg:45, bidCount:7, bid_count:7, quality:'Grade A', image:'https://images.unsplash.com/photo-1592924353458-6d7b3d2a2d9e?w=400', image_url:'https://images.unsplash.com/photo-1592924353458-6d7b3d2a2d9e?w=400' },
-  { id:'mock-2', crop:'Basmati Rice', crop_name:'Basmati Rice', farmerName:'Rajan Patel', farmer_name:'Rajan Patel', farmerId:'F001', farmer_id:'F001', quantity:2000, quantity_kg:2000, location:'Nashik, Maharashtra', status:'active', currentBid:85, current_bid:85, pricePerUnit:80, price_per_kg:80, bidCount:3, bid_count:3, quality:'Grade A', image:'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=400', image_url:'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=400' },
-  { id:'mock-3', crop:'Alphonso Mango', crop_name:'Alphonso Mango', farmerName:'Rajan Patel', farmer_name:'Rajan Patel', farmerId:'F001', farmer_id:'F001', quantity:300, quantity_kg:300, location:'Devgad, Maharashtra', status:'active', currentBid:180, current_bid:180, pricePerUnit:160, price_per_kg:160, bidCount:1, bid_count:1, quality:'Grade A+', image:'https://images.unsplash.com/photo-1553279768-865429fa0078?w=400', image_url:'https://images.unsplash.com/photo-1553279768-865429fa0078?w=400' },
-]
+  {
+    id: "mock-1",
+    crop: "Organic Tomatoes",
+    farmer_id: DEMO_USER_ID,
+    quantity_kg: 500,
+    price_per_kg: 45,
+    current_bid: 58,
+    bid_count: 7,
+    quality: "Grade A",
+    status: "active",
+    image_url: "https://images.unsplash.com/photo-1546094096-0df4bcaaa337?w=400",
+  },
+  {
+    id: "mock-2",
+    crop: "Basmati Rice",
+    farmer_id: DEMO_USER_ID,
+    quantity_kg: 2000,
+    price_per_kg: 80,
+    current_bid: 85,
+    bid_count: 3,
+    quality: "Grade A",
+    status: "active",
+    image_url: "https://images.unsplash.com/photo-1586201375761-83865001e31c?w=400",
+  },
+];
 
 const MOCK_BIDS = [
-  { id:'bid-1', listingId:'mock-1', listing_id:'mock-1', crop:'Organic Tomatoes', amount:58, bid_amount:58, status:'winning', traderId:'T001', trader_id:'T001', farmerName:'Rajan Patel', location:'Nashik, Maharashtra', createdAt:new Date().toISOString() },
-]
+  {
+    id: "bid-1",
+    listing_id: "mock-1",
+    bid_amount: 58,
+    status: "winning",
+    trader_id: "T001",
+  },
+];
 
 const MOCK_TRANSACTIONS = [
-  { id:'txn-1', crop:'Organic Tomatoes', listing_crop:'Organic Tomatoes', amount:29000, total_amount:29000, status:'settled', farmerName:'Rajan Patel', farmer_name:'Rajan Patel', mediatorName:'Priya Sharma', mediator_name:'Priya Sharma', traderId:'T001', trader_id:'T001', farmerId:'F001', farmer_id:'F001', createdAt:new Date(Date.now()-7*86400000).toISOString() },
-]
+  {
+    id: "txn-1",
+    listing_crop: "Organic Tomatoes",
+    total_amount: 29000,
+    status: "settled",
+    trader_id: "T001",
+    farmer_id: DEMO_USER_ID,
+    created_at: new Date().toISOString(),
+  },
+];
 
 export function useAuth() {
-  const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth must be inside AuthProvider')
+  const ctx = useContext(AuthContext);
 
-  const { user, isDemoUser, session, loading: authLoading } = ctx
+  if (!ctx) {
+    throw new Error("useAuth must be inside AuthProvider");
+  }
 
-  const [profile,          setProfile]          = useState(null)
-  const [listings,         setListings]         = useState([])
-  const [userBids,         setUserBids]         = useState([])
-  const [userTransactions, setUserTransactions] = useState([])
+  const { user, isDemoUser, loading: authLoading } = ctx;
+
+  const [profile, setProfile] = useState(null);
+  const [listings, setListings] = useState([]);
+  const [userBids, setUserBids] = useState([]);
+  const [userTransactions, setUserTransactions] = useState([]);
 
   useEffect(() => {
-    if (!user?.id || authLoading) return
-
-    // ✅ FIXED: Use maybeSingle() instead of single() to prevent 406 error
-    supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.supabaseId || user.id)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (error) console.error('Profile:', error.message)
-        setProfile(data)
-      })
+    if (!user || authLoading) return;
 
     if (isDemoUser) {
-      setListings(MOCK_LISTINGS)
-      setUserBids(MOCK_BIDS)
-      setUserTransactions(MOCK_TRANSACTIONS)
-      return
+      setProfile({
+        id: DEMO_USER_ID,
+        name: "Demo User",
+        role: user.role || "farmer",
+      });
+      setListings([...MOCK_LISTINGS]);
+      setUserBids([...MOCK_BIDS]);
+      setUserTransactions([...MOCK_TRANSACTIONS]);
+      return;
     }
 
-    supabase
-      .from('listings')
-      .select('*')
-      .in('status', ['active','bidding'])
-      .order('created_at',{ ascending:false })
-      .limit(50)
-      .then(({ data, error }) => {
-        if (error) console.error('Listings:', error.message)
-        setListings(data || [])
-      })
+    const userId = user.id;
+    if (!userId) return;
 
-    supabase
-      .from('bids')
-      .select('*')
-      .eq('trader_id', user.supabaseId || user.id)
-      .order('created_at',{ ascending:false })
-      .then(({ data, error }) => {
-        if (error) console.error('Bids:', error.message)
-        setUserBids(data || [])
-      })
+    const refreshAll = async () => {
+      const profileResp = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", userId)
+        .maybeSingle();
+      if (profileResp.error) console.error("Profile:", profileResp.error.message);
+      setProfile(profileResp.data || null);
 
-    supabase
-      .from('transactions')
-      .select('*')
-      .or(`trader_id.eq.${user.supabaseId || user.id},farmer_id.eq.${user.supabaseId || user.id}`)
-      .order('created_at',{ ascending:false })
-      .then(({ data, error }) => {
-        if (error) console.error('Transactions:', error.message)
-        setUserTransactions(data || [])
-      })
+      let listingsQuery = supabase
+        .from("listings")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(50);
 
-  }, [user?.id, isDemoUser, authLoading])
+      const role = (user.role || "").toLowerCase()
+
+      if (role === "farmer") {
+        listingsQuery = listingsQuery.eq("farmer_id", userId);
+      } else if (role === "logistics") {
+        // Include 'bidding' so logistics AI Insights can see listings with active bidding activity
+        listingsQuery = listingsQuery.in("status", ["active", "pending", "bidding"]);
+      } else {
+        listingsQuery = listingsQuery.in("status", ["active", "pending", "bidding"]);
+      }
+
+      const listingsResp = await listingsQuery;
+      if (listingsResp.error) console.error("Listings:", listingsResp.error.message);
+      setListings(listingsResp.data || []);
+
+      const bidsResp = await supabase
+        .from("bids")
+        .select(`
+          *,
+          listings (id, crop, current_bid, bid_count, price_per_kg, status)
+        `)
+        .eq("trader_id", userId)
+        .order("created_at", { ascending: false });
+      if (bidsResp.error) console.error("Bids:", bidsResp.error.message);
+      const normalizedBids = (bidsResp.data || []).map((b) => ({
+        ...b,
+        amount: Number(b.amount || b.bid_amount || 0),
+      }))
+      setUserBids(normalizedBids);
+
+      let txResp = await supabase
+        .from("transactions")
+        .select("*")
+        .or(`trader_id.eq.${userId},farmer_id.eq.${userId},logistics_id.eq.${userId}`)
+        .order("created_at", { ascending: false });
+
+      if (txResp.error && isMissingColumnError(txResp.error)) {
+        // Fallback for older schema that still uses mediator_id
+        txResp = await supabase
+          .from("transactions")
+          .select("*")
+          .or(`trader_id.eq.${userId},farmer_id.eq.${userId},mediator_id.eq.${userId}`)
+          .order("created_at", { ascending: false });
+      }
+
+      if (txResp.error && isMissingColumnError(txResp.error)) {
+        // Last fallback: only columns that always exist in both schemas
+        txResp = await supabase
+          .from("transactions")
+          .select("*")
+          .or(`trader_id.eq.${userId},farmer_id.eq.${userId}`)
+          .order("created_at", { ascending: false });
+      }
+
+      if (txResp.error) console.error("Transactions:", txResp.error.message);
+      setUserTransactions(txResp.data || []);
+    };
+
+    refreshAll();
+
+    const intervalId = setInterval(refreshAll, 8000);
+    const onFocus = () => refreshAll();
+    window.addEventListener("focus", onFocus);
+
+    return () => {
+      clearInterval(intervalId);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [user, isDemoUser, authLoading]);
 
   return {
     ...ctx,
@@ -88,6 +182,6 @@ export function useAuth() {
     listings,
     userBids,
     userTransactions,
-    isLoading: authLoading
-  }
+    isLoading: authLoading,
+  };
 }

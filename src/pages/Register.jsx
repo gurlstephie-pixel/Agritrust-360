@@ -7,7 +7,7 @@ import { useNotification } from '../hooks/useNotification.js'
 const ROLES = [
   { id:'farmer',   icon:'🌾', label:'Farmer',   description:'List & sell your produce directly to traders', color:'#2d7a4f', bg:'rgba(45,122,79,0.08)'   },
   { id:'trader',   icon:'🏪', label:'Trader',   description:'Browse & bid on fresh crops from farmers',    color:'#d97706', bg:'rgba(217,119,6,0.08)'   },
-  { id:'mediator', icon:'🚚', label:'Mediator', description:'Facilitate pickups & earn commission',         color:'#2563eb', bg:'rgba(37,99,235,0.08)'   },
+  { id:'logistics', icon:'🚚', label:'logistics', description:'Facilitate pickups & earn commission',         color:'#2563eb', bg:'rgba(37,99,235,0.08)'   },
 ]
 
 const FARMER_FIELDS = [
@@ -33,7 +33,7 @@ const TRADER_FIELDS = [
   { key:'bankAccount',    label:'Bank Account Number', placeholder:'For escrow payments',      required:false, span:1 },
   { key:'ifsc',           label:'IFSC Code',           placeholder:'e.g. HDFC0001234',         required:false, span:2 },
 ]
-const MEDIATOR_FIELDS = [
+const logistics_FIELDS = [
   { key:'vehicleType',   label:'Vehicle Type',           placeholder:'e.g. Tempo, Mini Truck',  required:true,  span:1 },
   { key:'vehicleNumber', label:'Vehicle Number',         placeholder:'e.g. MH-04-AB-1234',      required:true,  span:1 },
   { key:'capacity',      label:'Carrying Capacity (kg)', placeholder:'e.g. 2000', type:'number', required:true,  span:1 },
@@ -45,10 +45,50 @@ const MEDIATOR_FIELDS = [
   { key:'bankAccount',   label:'Bank Account Number',    placeholder:'For commission payments', required:false, span:1 },
   { key:'ifsc',          label:'IFSC Code',              placeholder:'e.g. ICIC0001234',        required:false, span:1 },
 ]
-const ROLE_FIELDS = { farmer:FARMER_FIELDS, trader:TRADER_FIELDS, mediator:MEDIATOR_FIELDS }
+const ROLE_FIELDS = { farmer:FARMER_FIELDS, trader:TRADER_FIELDS, logistics:logistics_FIELDS }
 const STEPS = ['Choose Role','Account Info','Profile Details','Review & Submit']
 const toArr = (str) => str ? str.split(',').map(s=>s.trim()).filter(Boolean) : []
 const sleep = (ms) => new Promise(r => setTimeout(r, ms))
+
+function isMissingColumnError(error) {
+  const msg = String(error?.message || '').toLowerCase()
+  return error?.code === '42703' || error?.code === 'PGRST204' || msg.includes('does not exist') || msg.includes('schema cache')
+}
+
+function getMissingColumnName(error) {
+  const text = String(error?.message || '')
+  // Postgres: column "service_radius_km" of relation "logistics_profiles" does not exist
+  const pgMatch = text.match(/column\s+["']?([a-zA-Z0-9_]+)["']?\s+does not exist/i)
+  if (pgMatch?.[1]) return pgMatch[1]
+  // PostgREST cache errors can vary; we best-effort parse any "'col'" mention
+  const cacheMatch = text.match(/'([a-zA-Z0-9_]+)'\s+column/i)
+  return cacheMatch?.[1] || null
+}
+
+async function upsertWithMissingColumnFallback(table, payload, onConflict = 'id') {
+  let insertPayload = { ...payload }
+  let attempts = 0
+  let lastError = null
+
+  while (attempts < 10) {
+    const { error } = await supabase
+      .from(table)
+      .upsert(insertPayload, { onConflict })
+
+    if (!error) return { error: null }
+
+    lastError = error
+    if (!isMissingColumnError(error)) break
+
+    const missing = getMissingColumnName(error)
+    if (!missing || !(missing in insertPayload)) break
+
+    delete insertPayload[missing]
+    attempts += 1
+  }
+
+  return { error: lastError }
+}
 
 // shared input style
 const inp = (hasErr) => ({
@@ -104,10 +144,67 @@ export default function Register() {
     setLoading(true)
     try {
       // ── 1. Create auth user ──────────────────────────────────────────
+      const location = profile.village
+        ? [profile.village, profile.district, profile.state].filter(Boolean).join(', ')
+        : [profile.city, profile.state].filter(Boolean).join(', ')
+
+      const roleMetadata = (() => {
+        if (role === 'farmer') {
+          return {
+            farm_name:    profile.farmName?.trim()     || null,
+            farm_size:    profile.farmSize ? Number(profile.farmSize) : null,
+            crop_types:   toArr(profile.cropTypes),
+            village:      profile.village?.trim()      || null,
+            district:     profile.district?.trim()     || null,
+            state:        profile.state?.trim()        || null,
+            soil_type:    profile.soilType?.trim()     || null,
+            experience:   profile.experience ? Number(profile.experience) : null,
+            bank_account: profile.bankAccount?.trim()  || null,
+            ifsc_code:    profile.ifsc?.trim()         || null,
+          }
+        }
+        if (role === 'trader') {
+          return {
+            business_name:   profile.businessName?.trim()  || null,
+            gst_number:      profile.gstNumber?.trim()     || null,
+            trade_type:      profile.tradeType?.trim()     || null,
+            city:            profile.city?.trim()          || null,
+            state:           profile.state?.trim()         || null,
+            experience:      profile.experience ? Number(profile.experience) : null,
+            preferred_crops: toArr(profile.preferredCrops),
+            bank_account:    profile.bankAccount?.trim()   || null,
+            ifsc_code:       profile.ifsc?.trim()          || null,
+          }
+        }
+        if (role === 'logistics') {
+          return {
+            vehicle_type:   profile.vehicleType?.trim()   || null,
+            vehicle_number: profile.vehicleNumber?.trim() || null,
+            capacity_kg:    profile.capacity ? Number(profile.capacity) : null,
+            license_number: profile.licenseNumber?.trim() || null,
+            city:           profile.city?.trim()          || null,
+            state:          profile.state?.trim()         || null,
+            service_radius: profile.serviceRadius ? Number(profile.serviceRadius) : null,
+            experience:     profile.experience ? Number(profile.experience) : null,
+            bank_account:   profile.bankAccount?.trim()   || null,
+            ifsc_code:      profile.ifsc?.trim()          || null,
+          }
+        }
+        return {}
+      })()
+
       const { data: authData, error: signUpError } = await supabase.auth.signUp({
         email:    account.email.trim().toLowerCase(),
         password: account.password,
-        options:  { data: { name: account.name.trim(), role } },
+        options:  {
+          data: {
+            name:     account.name.trim(),
+            role,
+            phone:    account.phone.trim(),
+            location: location || null,
+            ...roleMetadata,
+          },
+        },
       })
 
       if (signUpError) {
@@ -135,9 +232,14 @@ export default function Register() {
 
       // ── 3. Upsert profile with extra fields (phone, location) ────────
       // onConflict:'id' means: if trigger already created row, just update it
-      const location = profile.village
-        ? [profile.village, profile.district, profile.state].filter(Boolean).join(', ')
-        : [profile.city, profile.state].filter(Boolean).join(', ')
+      // If email confirmation is ON, signUp can return no session; then RLS will block these upserts.
+      // In that case, rely on DB triggers + user_metadata, and let the user sign in after verification.
+      const hasSession = !!authData?.session?.access_token
+      if (!hasSession) {
+        notify('🎉 Account created! Please check your email to verify, then sign in.', 'success')
+        navigate('/login')
+        return
+      }
 
       const { error: profileError } = await supabase
         .from('profiles')
@@ -189,8 +291,10 @@ export default function Register() {
         if (te) console.warn('[Register] trader_profiles upsert:', te.message)
       }
 
-      if (role === 'mediator') {
-        const { error: me } = await supabase.from('mediator_profiles').upsert({
+      if (role === 'logistics') {
+        // This app uses "logistics" only. We still handle DB column-name drift by sending
+        // both common variants and retrying by dropping missing columns when Supabase returns 42703/PGRST204.
+        const { error: me } = await upsertWithMissingColumnFallback('logistics_profiles', {
           id:             userId,
           vehicle_type:   profile.vehicleType?.trim()   || null,
           vehicle_number: profile.vehicleNumber?.trim() || null,
@@ -198,12 +302,15 @@ export default function Register() {
           license_number: profile.licenseNumber?.trim() || null,
           city:           profile.city?.trim()          || null,
           state:          profile.state?.trim()         || null,
-          service_radius: parseInt(profile.serviceRadius) || null,
-          experience:     parseInt(profile.experience)  || null,
+          // both variants; one will be dropped if the column doesn't exist
+          service_radius:    parseInt(profile.serviceRadius) || null,
+          service_radius_km: parseInt(profile.serviceRadius) || null,
+          experience:        parseInt(profile.experience)  || null,
+          experience_years:  parseInt(profile.experience)  || null,
           bank_account:   profile.bankAccount?.trim()   || null,
           ifsc_code:      profile.ifsc?.trim()          || null,
-        }, { onConflict: 'id' })
-        if (me) console.warn('[Register] mediator_profiles upsert:', me.message)
+        })
+        if (me) console.warn('[Register] logistics_profiles upsert:', me.message)
       }
 
       // ── 5. Success ────────────────────────────────────────────────────
@@ -245,7 +352,7 @@ export default function Register() {
             Join the<br /><span style={{ color:'#f4a025' }}>Agritrust 360</span><br />Community
           </h1>
           <p style={{ color:'rgba(255,255,255,0.55)', fontSize:13, lineHeight:1.7, marginBottom:32 }}>
-            Connect directly with farmers, traders, and mediators in a transparent escrow-backed marketplace.
+            Connect directly with farmers, traders, and logisticss in a transparent escrow-backed marketplace.
           </p>
           {STEPS.map((s,i)=>(
             <div key={i} style={{ display:'flex', alignItems:'center', gap:10, marginBottom:12 }}>
