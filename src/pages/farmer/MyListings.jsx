@@ -14,7 +14,7 @@ const STATUS_STYLE = {
 };
 
 export default function MyListings() {
-  const { user, listings: authListings, isDemoUser, isLoading } = useAuth();
+  const { user, userListings, listings: authListings, isDemoUser, isLoading } = useAuth();
 
   const [listings, setListings] = useState([]);
   const [error, setError] = useState(null);
@@ -24,7 +24,8 @@ export default function MyListings() {
     if (isLoading) return;
 
     if (isDemoUser) {
-      setListings(authListings || []);
+      setListings((userListings && userListings.length > 0) ? userListings : (authListings || []));
+      setError(null);
       return;
     }
 
@@ -95,7 +96,7 @@ export default function MyListings() {
       clearInterval(timer)
       window.removeEventListener("focus", fetchListings)
     }
-  }, [user?.id, user?.name, isDemoUser, isLoading]);
+  }, [user?.id, user?.name, isDemoUser, isLoading, authListings, userListings]);
 
   if (isLoading) return <div style={{ padding: 40 }}>Loading...</div>;
   if (error) return <div style={{ padding: 40 }}>{error}</div>;

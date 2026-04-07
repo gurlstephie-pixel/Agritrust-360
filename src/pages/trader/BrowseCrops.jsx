@@ -117,7 +117,7 @@ export default function BrowseCrops() {
   const getPrice = l => getEffectivePricePerKg(l)
   const getQty = l => l.quantity_kg || 0
   const getBids = l => (overrideById[l.id]?.bid_count ?? l.bid_count ?? 0)
-  const getFarmer = l => l.farmer_name || '—'
+  const getFarmer = l => l.farmer_name || l.farmerName || '—'
   const getQuality = l => l.quality || 'Grade A'
 
   return (

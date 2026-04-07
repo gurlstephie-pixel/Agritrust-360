@@ -78,13 +78,13 @@ export function useAuth() {
 
     if (isDemoUser) {
       setProfile({
-        id: DEMO_USER_ID,
-        name: "Demo User",
+        id: user?.id || DEMO_USER_ID,
+        name: user?.name || "Demo User",
         role: user.role || "farmer",
       });
-      setListings([...MOCK_LISTINGS]);
-      setUserBids([...MOCK_BIDS]);
-      setUserTransactions([...MOCK_TRANSACTIONS]);
+      setListings([...(ctx.listings || [])]);
+      setUserBids([...(ctx.userBids || [])]);
+      setUserTransactions([...(ctx.userTransactions || [])]);
       return;
     }
 
@@ -174,7 +174,7 @@ export function useAuth() {
       clearInterval(intervalId);
       window.removeEventListener("focus", onFocus);
     };
-  }, [user, isDemoUser, authLoading]);
+  }, [user, isDemoUser, authLoading, ctx.listings, ctx.userBids, ctx.userTransactions]);
 
   return {
     ...ctx,

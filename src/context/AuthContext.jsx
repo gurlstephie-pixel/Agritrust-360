@@ -26,6 +26,78 @@ function normalizeRole(role) {
   return lower
 }
 
+function normalizeMockListing(listing) {
+  const farmerId = listing.farmer_id || listing.farmerId
+  const farmerName = listing.farmer_name || listing.farmerName
+  const quantity = Number(listing.quantity_kg || listing.quantity || 0)
+  const price = Number(listing.price_per_kg || listing.pricePerUnit || 0)
+  const currentBid = Number(listing.current_bid || listing.currentBid || 0)
+  const bidCount = Number(listing.bid_count || listing.bidCount || 0)
+
+  return {
+    ...listing,
+    id: String(listing.id),
+    farmer_id: farmerId,
+    farmerId,
+    farmer_name: farmerName,
+    farmerName,
+    quantity_kg: quantity,
+    quantity,
+    price_per_kg: price,
+    pricePerUnit: price,
+    current_bid: currentBid,
+    currentBid,
+    bid_count: bidCount,
+    bidCount,
+    image_url: listing.image_url || listing.image || '',
+    created_at: listing.created_at || listing.createdAt || new Date().toISOString(),
+    location: listing.location || 'Unknown location',
+  }
+}
+
+function normalizeMockBid(bid, listings = []) {
+  const listingId = String(bid.listing_id || bid.listingId || '')
+  const listing = listings.find((item) => String(item.id) === listingId)
+  const traderId = bid.trader_id || bid.traderId
+  const amount = Number(bid.amount || bid.bid_amount || 0)
+
+  return {
+    ...bid,
+    id: String(bid.id),
+    listing_id: listingId,
+    listingId,
+    trader_id: traderId,
+    traderId,
+    trader_name: bid.trader_name || bid.traderName || '',
+    traderName: bid.trader_name || bid.traderName || '',
+    bid_amount: amount,
+    amount,
+    created_at: bid.created_at || bid.createdAt || bid.time || new Date().toISOString(),
+    listing_crop: bid.listing_crop || listing?.crop || bid.crop || '',
+    listings: listing || bid.listings || null,
+  }
+}
+
+function normalizeMockTransaction(tx) {
+  return {
+    ...tx,
+    id: String(tx.id),
+    farmer_id: tx.farmer_id || tx.farmerId,
+    farmerId: tx.farmer_id || tx.farmerId,
+    trader_id: tx.trader_id || tx.traderId,
+    traderId: tx.trader_id || tx.traderId,
+    logistics_id: tx.logistics_id || tx.logisticsId,
+    logisticsId: tx.logistics_id || tx.logisticsId,
+    created_at: tx.created_at || tx.createdAt || new Date().toISOString(),
+  }
+}
+
+function demoFarmerListings(listings, demoId) {
+  const mine = listings.filter((l) => l.farmer_id === demoId || l.farmerId === demoId)
+  if (mine.length > 0) return mine
+  return listings.filter((l) => ['active', 'bidding'].includes(String(l.status || '').toLowerCase()))
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -69,6 +141,9 @@ export function AuthProvider({ children }) {
 
   function initializeDemoUser(demoData) {
     const role = normalizeRole(demoData.role)
+    const normalizedListings = MOCK_LISTINGS.map(normalizeMockListing)
+    const normalizedBids = MOCK_BIDS.map((bid) => normalizeMockBid(bid, normalizedListings))
+    const normalizedTransactions = MOCK_TRANSACTIONS.map(normalizeMockTransaction)
 
     setUser({
       id: demoData.id,
@@ -80,17 +155,17 @@ export function AuthProvider({ children }) {
 
     // Role-specific mock data (prevents showing farmer listings to trader, etc.)
     if (role === 'farmer') {
-      setListings(MOCK_LISTINGS.filter(l => l.farmer_id === demoData.id || !l.farmer_id))
-      setBids(MOCK_BIDS)
-      setTransactions(MOCK_TRANSACTIONS.filter(t => t.farmer_id === demoData.id))
+      setListings(normalizedListings)
+      setBids(normalizedBids)
+      setTransactions(normalizedTransactions.filter(t => t.farmer_id === demoData.id || t.farmerId === demoData.id))
     } else if (role === 'trader') {
-      setListings([])
-      setBids(MOCK_BIDS.filter(b => b.trader_id === demoData.id))
-      setTransactions(MOCK_TRANSACTIONS.filter(t => t.trader_id === demoData.id))
+      setListings(normalizedListings)
+      setBids(normalizedBids.filter(b => b.trader_id === demoData.id || b.traderId === demoData.id))
+      setTransactions(normalizedTransactions.filter(t => t.trader_id === demoData.id || t.traderId === demoData.id))
     } else if (role === 'logistics') {
-      setListings([])
+      setListings(normalizedListings)
       setBids([])
-      setTransactions(MOCK_TRANSACTIONS.filter(t => t.logistics_id === demoData.id))
+      setTransactions(normalizedTransactions.filter(t => t.logistics_id === demoData.id || t.logisticsId === demoData.id))
     }
   }
 
@@ -210,8 +285,13 @@ export function AuthProvider({ children }) {
   const isDemoUser = DEMO_IDS.includes(user?.id)
 
   // Use correct column names (most Supabase apps use snake_case)
-  const userListings    = listings.filter(l => l.farmer_id === user?.id || l.farmerId === user?.id)
-  const userBids        = bids.filter(b => b.trader_id === user?.id || b.traderId === user?.id)
+  const userListings = isDemoUser && user?.role === 'farmer'
+    ? listings
+    : listings.filter(l => l.farmer_id === user?.id || l.farmerId === user?.id)
+
+  const userBids = isDemoUser && user?.role === 'trader'
+    ? bids
+    : bids.filter(b => b.trader_id === user?.id || b.traderId === user?.id)
   const userTransactions = transactions.filter(t =>
     t.farmer_id === user?.id    || t.farmerId === user?.id ||
     t.trader_id  === user?.id   || t.traderId  === user?.id ||

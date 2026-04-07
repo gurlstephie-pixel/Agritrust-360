@@ -16,7 +16,7 @@ const TREND_ICON = { Rising: '📈', Stable: '➡️', Falling: '📉' }
 const DEMAND_W   = { High: '88%', Medium: '52%', Low: '22%' }
 
 export default function AIDemandForecast() {
-  const { listings, userTransactions, user } = useAuth()
+  const { listings, userTransactions, user, isDemoUser } = useAuth()
   const [loading, setLoading] = useState(true)
   const [result,  setResult]  = useState(null)
   const [feed, setFeed] = useState([])
@@ -102,7 +102,11 @@ export default function AIDemandForecast() {
   }, [listingSignature])
 
   const h      = result ? (HEALTH[result.overallHealth] || HEALTH.Neutral) : null
-  const active = (activeSource || []).filter(l => ['bidding', 'active', 'pending', 'payment_held'].includes(String(l.status || '').toLowerCase()))
+  const activeStatuses = isDemoUser
+    ? ['bidding', 'active', 'pending', 'payment_held', 'upcoming']
+    : ['bidding', 'active', 'pending', 'payment_held']
+
+  const active = (activeSource || []).filter(l => activeStatuses.includes(String(l.status || '').toLowerCase()))
 
   return (
     <div className="anim-fadeIn">

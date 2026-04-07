@@ -41,7 +41,7 @@ app.post("/create-payment", (req, res) => {
   const isAllowedEnvBase = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(envBase)
   const appBase = isAllowedEnvBase
     ? envBase
-    : (isAllowedReturnBase ? requestedBase : "http://localhost:5173")
+    : (isAllowedReturnBase ? requestedBase : "http://localhost:3000")
   // PayU typically POSTs back to surl/furl. Vite SPA routes don't handle POST well.
   // Route callbacks through this server, then redirect (303) to app GET routes.
   const surl = `${PAYMENT_BASE_URL}/payu/success`
@@ -75,13 +75,13 @@ app.post("/create-payment", (req, res) => {
 
 app.all("/payu/success", (req, res) => {
   const txnid = req.body?.txnid || req.query?.txnid
-  const appBase = String(appBaseByTxn.get(txnid) || process.env.APP_BASE_URL || "http://localhost:5173").trim()
+  const appBase = String(appBaseByTxn.get(txnid) || process.env.APP_BASE_URL || "http://localhost:3000").trim()
   res.redirect(303, `${appBase}/payment-success`)
 })
 
 app.all("/payu/failure", (req, res) => {
   const txnid = req.body?.txnid || req.query?.txnid
-  const appBase = String(appBaseByTxn.get(txnid) || process.env.APP_BASE_URL || "http://localhost:5173").trim()
+  const appBase = String(appBaseByTxn.get(txnid) || process.env.APP_BASE_URL || "http://localhost:3000").trim()
 
   const payuStatus = req.body?.status || req.query?.status
 
